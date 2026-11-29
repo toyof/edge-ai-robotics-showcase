@@ -166,7 +166,7 @@ GUARD（§3.1）は「前進だけを直線コリドーで見る」最終安全�
 - **N24-105 パスを GUARD に止められない形で引く**: Nav2 は壁から中心 0.15m で通れると見る一方、GUARD は前方 0.29m・
   横 0.19m で止める食い違いがあった。①Nav2 の footprint 半幅と inflation を `max(footprint 半幅, GUARD 横コリドー半幅)` へ広げる
   （`guard_aligned_footprint:=false` でロールバック）、②mapping のゴールを GUARD と同じ矩形に占有が入らなくなるまで手前へ引く
-  （`gvd_guard_goal_max_pull_m` 0.40、0 でロールバック）。経路の途中（曲がり角）で前方基準が揃わない限界は残る。
+  （`goal_check.guard_pull_max_m` 0.40、0 でロールバック）。経路の途中（曲がり角）で前方基準が揃わない限界は残る。
 
 詳細 → CLAUDE.md §6.7、`docs/design_notes.md` N24-94 / N24-104 / N24-105。
 
@@ -222,8 +222,8 @@ wheel_odom誤差蓄積→AMCLパーティクルフィルタ発散→Nav2連続RE
 
 | ゲート | 検知条件 | 対応 |
 |---|---|---|
-| (A) AMCL共分散発散 | `/amcl_pose` の x/y/yaw分散が上限を `amcl_diverge_consecutive`（既定3）回連続で超過 | cmd_velゼロ → Tier2/GATE_THROUGH即時停止 → TTS通知 → `activate:llm` |
-| (B) cmd_vel直接駆動時のNav2競合抑止 | GATE_THROUGH/Tier2ノッジの入口 | `cancel_active_goal()` を明示実行してからcmd_velを叩く。前方LiDARチェック（`_check_through_safe()`）＋走行距離停滞検知（`drive_progress_stalled()`）でスリップを即中止 |
+| (A) AMCL共分散発散 | `/amcl_pose` の x/y/yaw分散が上限を `amcl_diverge_consecutive`（既定3）回連続で超過 | cmd_velゼロ → Tier2/GATE_TRAVERSAL即時停止 → TTS通知 → `activate:llm` |
+| (B) cmd_vel直接駆動時のNav2競合抑止 | GATE_TRAVERSAL/Tier2ノッジの入口 | `cancel_active_goal()` を明示実行してからcmd_velを叩く。前方LiDARチェック（`_check_through_safe()`）＋走行距離停滞検知（`drive_progress_stalled()`）でスリップを即中止 |
 | (C) Nav2連続REJECTスパム停止 | REJECTが `nav_reject_giveup_count`（既定5）連続 | `nav_reject_backoff_sec`（既定2.0秒）でTier2再提案を抑止し、上限到達でNav2不健全と判定し安全停止 |
 
 **ゲートA発火後の自力復帰（T-AT-6-23）**: 「止めっぱなし」にせず、様子見3秒 →

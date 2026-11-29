@@ -114,6 +114,61 @@ Jetson Orin Nano 8GB の制約下で、重い AI ノード（LLM / YOLO / YOLO-W
 
 ---
 
+## ノード単位の診断手順（rqt_console / ros2 doctor）
+
+アラートが出ていない・どのアラートか分からないときに、ROS 2 の標準道具で「どのノードが何を言っているか」「ROS 2 環境自体が壊れていないか」を見る手順（N-OBS-16）。
+ログファイルを探す場合は先に [`docs/logging_map.md`](logging_map.md)（事象→ファイルの逆引き）と `scripts/run_summary.py runs/current`（3層ログの一括サマリー）を使う。ここは**走っている最中のライブ確認**用。
+
+> **未確認**: 下のコマンドと画面操作は ROS 2 公式の使い方に沿って書いたもので、この文書を書いた環境（クラウド、ROS 2 なし）では実行していない。次の Jetson／WSL セッションで一度通し、食い違いがあれば直すこと（`todo/observability_otel.md` N-OBS-16b）。
+
+### D1: rqt_console で各ノードのログを見る
+
+`rqt_console` は ROS 2 のログ（`/rosout` トピック）を一覧表示する GUI。**ノード名・重大度（Debug/Info/Warn/Error/Fatal）・メッセージ・時刻**で絞り込める。
+
+- **どこで動かすか**: Jetson は GUI を持たない運用なので、**同じネットワークの WSL／開発 PC** で動かす（Jetson 上で動かさない。画面転送は帯域と CPU を食う — E2 参照）。
+- **前提（ここで詰まりやすい）**:
+  - `ROS_DOMAIN_ID` を Jetson と同じにする。
+  - **RMW を揃える。** Jetson は `rmw_cyclonedds_cpp`、PC 側の既定は `rmw_fastrtps_cpp` で、混在すると見えないか不安定になる（`docs/fleet_dds_design.md`）。PC 側で `export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`。
+  - `/rosout` は namespace を付けないグローバル名（§3.5 の例外）。`jetson01/` を前置しなくてよい。
+- **起動**: `source /opt/ros/humble/setup.bash && ros2 run rqt_console rqt_console`
+- **見方の手順**:
+  1. 重大度フィルタで **Warn 以上**に絞る（Info は多すぎる）。
+  2. 症状の時刻の前後で、**最初に出た Error/Warn** のノード名を見る（後から出るものは連鎖であることが多い）。
+  3. ノード名フィルタでそのノードだけに絞り、前後の Info も含めて読む。
+  4. ログのタグ（`[GUARD]` `[SAFETY]` `[RECOVERY]` など。語彙は `log_vocabulary.py`）はメッセージ欄の文字列検索で絞れる。
+  5. 画面で見つけたら、ファイル側（`runs/current/` の3層）でも同じタグを grep して突き合わせる（1ファイルだけで「0件」と断定しない、`logging_map.md` の鉄則）。
+- **限界**: rqt_console は**接続してからのログ**しか見えない（過去分は `runs/current/` のファイルを見る）。ROS のログ出力を経由しないもの（Pico 側の出力、`llama-server.log` など）は見えない。
+
+GUI を使えない場合は、ターミナルで `ros2 topic echo /rosout --field msg`（全文は流れが速いので `--once` や `grep` と併用）でも同じものを見られる。
+
+### D2: ros2 doctor で ROS 2 環境の健全性を見る
+
+`ros2 doctor` は **ROS 2 の環境そのもの**（パッケージ・ネットワーク・RMW・トピックの送受信の組み合わせ）を点検する。ノードのロジックの不具合ではなく、「そもそも通信できる状態か」を切り分けるために使う。
+
+- **どこで動かすか**: 見たい側（Jetson のコンテナ内、または PC）。コンテナなら `docker exec -u admin isaac_ros_dev-aarch64-container bash -lc 'source /workspaces/isaac_ros-dev/install/setup.bash && ros2 doctor'`。
+- **コマンド**:
+  - `ros2 doctor` — 警告があるものだけが出る。何も出なければ「問題なし」。
+  - `ros2 doctor --report` — 詳細レポート。**使っている RMW・ネットワーク設定・ROS_DOMAIN_ID・各パッケージの版**が見える。他ホストとの食い違い（RMW 混在、版違い）を比べるときはこれを両側で取って diff する。
+  - `ros2 doctor --include-warning` — 警告扱いのものも出す（既定では出ないものがある）。
+- **何が分かるか / 分からないか**:
+  - 分かる: RMW や ROS_DOMAIN_ID の設定ミス、ネットワークインターフェースの異常、購読者がいないトピック・発行者がいないトピック（§3.5 の「Publisher 0 / Subscriber 1」の疑いを広く洗う用途）。
+  - 分からない: ノードが**今正しい値を出しているか**（それは `ros2 topic echo` / `hz`）、AI 推論の遅さ（P3）、メモリ（P1）。
+- **よくある出力の読み方**:
+  - 「Publisher without subscriber」: 購読側が起動していない／トピック名がずれている。namespace 運用（§3.5）では絶対名で書いた箇所を疑い、`ros2 topic info <名前> -v` で発行者・購読者を確認する。
+  - 「Subscriber without publisher」: 逆。上流のノードが落ちている、または発行側の名前が違う。
+  - 他ホストが見えない: RMW 混在（D1 参照）か `ROS_DOMAIN_ID` 違いを先に疑う。
+
+### D3: 使い分け
+
+| 状況 | まず | 次に |
+|---|---|---|
+| 異常の原因ノードを知りたい | D1 rqt_console（Warn 以上、最初の Error） | `runs/current/` の3層ログを grep |
+| 他ホストのトピックが見えない・一部の機能が丸ごと無反応 | D2 `ros2 doctor --report`（両側で比べる） | `ros2 topic info <名前> -v`（購読側だけ居ないか） |
+| 通信は通っているが値がおかしい | `ros2 topic echo` / `hz` / `bw` | 該当ノードのログ（D1） |
+| メモリ・推論遅延・Collector 異常 | 上の一次切り分けフロー（P1〜P3） | |
+
+---
+
 ## 既知の環境トラブル（Jetson・開発 PC）
 
 アラートでは捕まらない、環境側で起きる障害の記録。いずれも発生時点（2026年2月ごろ）の事実で、現行の対策状況は各項の「いま」に書く。

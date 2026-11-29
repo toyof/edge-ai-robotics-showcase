@@ -215,8 +215,8 @@ on_cleanup で SLAM サブプロセスを SIGINT → SIGKILL で終了
 | 層 | ファイル | 責務 |
 |---|---|---|
 | Lifecycle 管理層 | `mapping_lifecycle_node.py` | ROS2 通信・サブプロセス管理・ループ駆動 |
-| 探索戦略アダプタ | `gvd_explorer_strategy.py` / `frontier_explorer_strategy.py` | ゴール提案・退役記憶・完了判定 |
-| 純粋幾何ロジック | `gvd_explorer_logic.py` / `frontier_explorer_logic.py` | OccupancyGrid 解析（ROS2 非依存） |
+| 探索戦略アダプタ | `gate_explorer_strategy.py` / `frontier_explorer_strategy.py` | ゴール提案・退役記憶・完了判定 |
+| 純粋幾何ロジック | `gate_explorer_logic.py` / `frontier_explorer_logic.py` | OccupancyGrid 解析（ROS2 非依存） |
 
 ノードは `GridObservation`（マップ・現在位置）を戦略に渡し、`ExploreDecision`（ゴール座標・スキャン指示）を受け取って駆動するだけ。選定・退役・完了判定はすべてアダプタ内部に閉じている。
 
@@ -253,12 +253,12 @@ flowchart TD
     B --> C{initial_scan_enabled?}
     C -- Yes --> D[_do_initial_scan\n超信地旋回 360°\n初期マップ構築]
     C -- No --> E
-    D --> E[make_explorer\nexplore_strategy='gvd'\nGvdExplorer 初期化]
+    D --> E[make_explorer\nexplore_strategy='gate'\nGateExplorer 初期化]
     E --> F{ハードキャップ\nmax_actions / max_runtime\n超過?}
     F -- Yes --> Z([_finish_exploration])
     F -- No --> G[_wait_map_settle\nSLAM settle 待ち]
     G --> H[GridObservation 組み立て\nマップ + ロボット位置]
-    H --> I[explorer.propose\nGvdExplorer がゴール提案]
+    H --> I[explorer.propose\nGateExplorer がゴール提案]
     I --> J{decision is None?}
     J -- is_complete=True --> Z
     J -- 一時待機 --> F
@@ -267,7 +267,7 @@ flowchart TD
     L -- Yes --> M[_drive_through_gate\ncmd_vel 直進ナッジ\nゲート通過]
     L -- No --> N
     M --> N{decision.scan_after?}
-    N -- Yes --> O[_gvd_scan_at_waypoint\n前進ナッジ + 90°旋回]
+    N -- Yes --> O[_scan_at_waypoint\n前進ナッジ + 90°旋回]
     N -- No --> P
     O --> P[measure_new_area\n既知化面積 計測]
     P --> Q[explorer.record_outcome\nnav_ok + new_area → 退役更新]
@@ -281,7 +281,7 @@ flowchart TD
 
 ### GVD ベース探索ロジック（デフォルト戦略）
 
-`explore_strategy='gvd'`（デフォルト）の場合、`GvdExplorer` が以下の手順でゴールを提案する。
+`explore_strategy='gate'`（デフォルト）の場合、`GateExplorer` が以下の手順でゴールを提案する。
 
 #### GVD スケルトン生成
 
@@ -306,7 +306,7 @@ flowchart TD
     B --> C{各骨格セルについて}
     C --> D[隣接セルより\nクリアランスが小さい？\n= 局所最小点]
     D -- Yes --> E[prominence 計算\n両脇ピーク - 鞍点 クリアランス]
-    E --> F{prominence >\ngvd_gate_prominence_min?}
+    E --> F{prominence >\ngate_detection.prominence_min_m?}
     F -- Yes --> G[通過可能幅チェック\nclearance × 2 >\nrobot_width + safety_margin]
     G -- Pass --> H[ウェイポイント算出\nfind_micro_waypoints\nゲートの先の最大クリアランス点]
     H --> I[Gate 追加\ncx,cy,clearance,prominence,waypoint]
@@ -348,15 +348,15 @@ N24-71）や、退役の根拠が失効したら復帰する再受理（N24-28�
 
 #### エリア停滞判定（`is_complete()`、P8-4/P8-7/P8-9〜P8-11）
 
-「候補が完全にゼロ」（`_no_gates_count`/`_no_target_count` が `gvd_stagnation_window`(=3) 回連続）
+「候補が完全にゼロ」（`_no_gates_count`/`_no_target_count` が `stagnation.window`(=3) 回連続）
 に加え、新規エリアがほぼ増えないケースを検知する独立した2種類の停滞判定を持つ。
 
 | 判定 | 条件 | 用途 |
 |---|---|---|
-| ローカル判定 | 直近クラスタ中心（`_area_stagnation_anchor`）から `gvd_area_stagnation_radius_m`（既定2.0m）以内に居座ったまま `gvd_area_stagnation_limit`（既定6）回連続で新規エリアが `gvd_area_stagnation_min_m2`（既定0.05m²）未満 | 同一クラッタに繰り返しはまるケースを検知。遠方の新規候補へ挑戦した場合はカウントを数え直す |
-| グローバル判定 | 直近 `gvd_area_stagnation_global_limit`（既定15）件の new_area 移動平均が `gvd_area_stagnation_global_avg_m2`（既定0.05m²）未満 | 場所を転々としながらもマップ全体で僅かにしか進まないケース（ローカル判定は効かない）を捕捉 |
+| ローカル判定 | 直近クラスタ中心（`_area_stagnation_anchor`）から `stagnation.local_radius_m`（既定2.0m）以内に居座ったまま `stagnation.local_limit`（既定6）回連続で新規エリアが `gvd_area_stagnation_min_m2`（既定0.05m²）未満 | 同一クラッタに繰り返しはまるケースを検知。遠方の新規候補へ挑戦した場合はカウントを数え直す |
+| グローバル判定 | 直近 `stagnation.global_window`（既定15）件の new_area 移動平均が `stagnation.global_avg_area_m2`（既定0.05m²）未満 | 場所を転々としながらもマップ全体で僅かにしか進まないケース（ローカル判定は効かない）を捕捉 |
 
-いずれも `record_outcome()` で **source を問わず**（`gvd_gate` だけでなく `micro`/`opening`/`frontier` も）記録する。
+いずれも `record_outcome()` で **source を問わず**（`gate` だけでなく `micro`/`opening`/`frontier` も）記録する。
 
 ---
 
@@ -364,20 +364,20 @@ N24-71）や、退役の根拠が失効したら復帰する再受理（N24-28�
 
 `mapping_lifecycle_node` が2トピックへ `visualization_msgs/MarkerArray` を発行する（10秒に1回再計算、ナビゲーション動作には影響しない）。
 
-**`/exploration/markers`**（`_visualize_gvd_gates()`。探索本体と同じ経路——退役済み・到達不能フィルタを通した後の候補だけを描く）:
+**`/exploration/markers`**（`visualize_gates()`。探索本体と同じ経路——退役済み・到達不能フィルタを通した後の候補だけを描く）:
 
 | 形状 | `ns` | 意味 |
 |---|---|---|
-| 円柱（半透明・薄い青） | `gvd_area` | エリア commit 範囲（N24-1）。この円内のゲートを消化してから外へ出る |
-| 球（緑・不透明） | `gvd_gates` | **いま選べるゲート**（エリア内・退役していない）。直径 = clearance |
-| 球（灰・半透明） | `gvd_gates_out_of_area` | 存在するが今は選ばれないゲート（エリア commit 中は対象外）。N24-28 で「消さずに描く」設計に変更（実機での誤挙動を目視で追う唯一の手がかりだったため、絵を実挙動に合わせるのではなく「存在する」と「いま選べる」を描き分ける） |
-| 矢印（オレンジ） | `gvd_waypoints` / `gvd_waypoints_out_of_area` | ゲート中心 → ウェイポイント。**通り抜ける向きではない**（無指向 BFS が拾った「近傍で最も広い点」であって通路の軸とは無関係、N24-29）。実際の通過方位は `los_unknown_heading()` が別途決める |
+| 円柱（半透明・薄い青） | `explore_area` | エリア commit 範囲（N24-1）。この円内のゲートを消化してから外へ出る |
+| 球（緑・不透明） | `gate_candidates` | **いま選べるゲート**（エリア内・退役していない）。直径 = clearance |
+| 球（灰・半透明） | `gate_candidates_out_of_area` | 存在するが今は選ばれないゲート（エリア commit 中は対象外）。N24-28 で「消さずに描く」設計に変更（実機での誤挙動を目視で追う唯一の手がかりだったため、絵を実挙動に合わせるのではなく「存在する」と「いま選べる」を描き分ける） |
+| 矢印（オレンジ） | `gate_waypoints` / `gate_waypoints_out_of_area` | ゲート中心 → ウェイポイント。**通り抜ける向きではない**（無指向 BFS が拾った「近傍で最も広い点」であって通路の軸とは無関係、N24-29）。実際の通過方位は `los_unknown_heading()` が別途決める |
 
 **`/exploration/goal_marker`**（`_visualize_goal()`。ゴール源ごとに色分けし、緑球（ゲート由来）以外のゴールも見えるようにする、N24-12）:
 
 | ゴール源 (`source`) | 色 | ラベル |
 |---|---|---|
-| `gvd_gate` | 緑 | GATE |
+| `gate` | 緑 | GATE |
 | `open_boundary` | マゼンタ | OPEN-BOUNDARY |
 | `opening` | 水色 | OPENING |
 | `micro` | 黄 | MICRO |
@@ -458,7 +458,7 @@ Nav2 の `NavigateToPose` はゴール地点が壁際やゲート敷居に近い
 
 **N24-29（2026-08-30）で1レグから2レグへ変更**: レグA＝ロボット→ゲート中心まで、
 レグB＝`los_unknown_heading()` で求めた「視線が通っている先の未探索が最も多い方位」へ
-`gvd_gate_through_dist`（既定1.0m）だけ進む。旧実装はゲートの延長線をそのまま進んでおり
+`gate_traversal.exit_distance_m`（既定1.0m）だけ進む。旧実装はゲートの延長線をそのまま進んでおり
 未探索方向と無相関だった（実測821ゲートで中央値36.8°のズレ）。**ヨー・距離計算は
 mapフレーム基準**（N24-40。odom基準だと map↔odom のずれ分だけ狙いがずれ、実機で
 8/8失敗した事例がある）。タイムアウトは2レグ通算で1本、進捗履歴はレグごとにリセット。
@@ -468,7 +468,7 @@ flowchart TD
     A[Nav2 ゴール到達後] --> B{through_x あり?}
     B -- No --> Z([終了])
     B -- Yes --> C[mapフレームで自己位置取得\n目標yawとの差を計算 N24-40]
-    C --> D{yaw_err >= gvd_through_yaw_skip\n=0.30 rad?}
+    C --> D{yaw_err >= gate_traversal.heading_tolerance_rad\n=0.30 rad?}
     D -- Yes --> E[_pivot_turn_toward_map\n超信地旋回で向き直し]
     D -- No --> F
     E --> F[レグA距離を算出\nmap上のゲート中心までの距離 N24-11/29]
@@ -478,7 +478,7 @@ flowchart TD
     R1 -- Yes --> H{leg_b > 0\nかつLOS方向あり?}
     H -- No --> Z
     H -- Yes --> I[los_unknown_heading で\n未探索方向へ向き直し N24-29]
-    I --> J[レグB走行 _run_leg\ngvd_gate_through_dist=1.0m]
+    I --> J[レグB走行 _run_leg\ngate_traversal.exit_distance_m=1.0m]
     J --> Z
 ```
 
@@ -486,7 +486,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    G1[Twist linear.x=gvd_through_speed] --> G2{そのレグの\n移動距離 >= leg_dist?}
+    G1[Twist linear.x=gate_traversal.speed_mps] --> G2{そのレグの\n移動距離 >= leg_dist?}
     G2 -- Yes --> G3([停止 → 'dist'])
     G2 -- No --> G4{_check_nudge_safe\nライブスキャン確認}
     G4 -- 安全 --> G5[進捗ストール判定\ndrive_progress_stalled\nN23-4]
@@ -494,15 +494,15 @@ flowchart TD
     G5 -- 継続 --> G7{実時間 > deadline?\nN23-4}
     G7 -- Yes --> G8([→ 'timeout'])
     G7 -- No --> G1
-    G4 -- 障害物あり --> G9{block_confirmed\ngvd_through_block_confirm_sec\n既定0.3秒 連続で確定?\nN24-54c}
+    G4 -- 障害物あり --> G9{block_confirmed\ndrive_on_heading.collision_confirm_s\n既定0.3秒 連続で確定?\nN24-54c}
     G9 -- No\nまだ単発 --> G4
     G9 -- Yes --> G10[ライブスキャンを\nmap_harden_nodeへ焼き込み N24-59]
     G10 --> G11([→ 'blocked'])
 ```
 
 **N24-54c（2026-09-02）**: `_check_nudge_safe()` は1回のスキャンコールバックの値をそのまま使うため、
-旧実装は単発の自車体反射・LiDAR多重反射だけで即 `'blocked'` を確定していた（実機でGATE_THROUGH
-6/6全滅・約6分後の再計測では同方向2.17m先までクリアだった）。`gvd_through_block_confirm_sec`
+旧実装は単発の自車体反射・LiDAR多重反射だけで即 `'blocked'` を確定していた（実機でGATE_TRAVERSAL
+6/6全滅・約6分後の再計測では同方向2.17m先までクリアだった）。`drive_on_heading.collision_confirm_s`
 秒（既定0.3秒）連続して塞がっていると確認できて初めて確定する（`0.0` で従来の即時確定へロールバック）。
 
 ---
@@ -550,7 +550,7 @@ flowchart TD
 **探索正常完了時のtag正対ハンドオフ（N24-79、既定有効・実機未検証）**: standalone探索が
 「探索し尽くした」（ストール/giveupではない）で終わり、かつタグが確定していれば、
 自己シャットダウンの代わりに既存マップNav2(AMCL)へ切替え最寄りタグへ正対してnavi待機の
-まま終える。完了理由の区別は `GvdExplorerStrategy.completion_kind()`
+まま終える。完了理由の区別は `GateExplorer.completion_kind()`
 （`'normal'`/`'stall'`/`None`）。**N24-79c（2026-09-10）で対象を`'normal'`のみから
 `'normal'/'stall'`へ拡大**（ハンドオフ自体は探索を継続しないため、未閉鎖境界が残る
 stallでも安全性は変わらないという判断）。**N24-79d（2026-09-11）で `tag_facing_enabled`
@@ -957,7 +957,7 @@ recovery_mode:=off の場合（変更なし）:
 | パラメータ | デフォルト | 意味 |
 |---|---|---|
 | `trail_follow` | `true` | Nav2ゴールを対象の現在位置ではなく、記録済み軌跡(breadcrumb)上で対象から `dist_offset` 手前の点に置く（T-27）。対象通過済み＝自由空間のためゴールが対象自身のLiDAR反射に乗らず `no valid path found` を回避。軌跡が短い（起動直後・対象静止）ときは直接追従へ自動フォールバック。純ロジック: `follow_recovery_logic.trail_follow_goal()`（pytest対象） |
-| `map_mode` | `slam` | Tier2 探索バックエンド切替。`slam`: `GvdExplorer`/`FrontierExplorer`（未知領域への隣接が前提）。`existing`: `tag_db.yaml` に部屋アンカーが2件以上なら `RoomPatrolExplorer`（部屋を直接巡回, P7-3）、0〜1件（＝選ぶ余地がない）なら `PatrolExplorer`（既定 `wall_follow`、地図の縁を巡回, N11-7, T-27-5） |
+| `map_mode` | `slam` | Tier2 探索バックエンド切替。`slam`: `GateExplorer`/`FrontierExplorer`（未知領域への隣接が前提）。`existing`: `tag_db.yaml` に部屋アンカーが2件以上なら `RoomPatrolExplorer`（部屋を直接巡回, P7-3）、0〜1件（＝選ぶ余地がない）なら `PatrolExplorer`（既定 `wall_follow`、地図の縁を巡回, N11-7, T-27-5） |
 | `goal_mode` | `continuous` | `continuous`: 毎周期ゴールを再計算・再送。`lock_once`: 初回の有効検出でゴールを1回だけ確定送信し、Nav2完了まで再計算しない（静止物体向け, T-23） |
 | `search_giveup_timeout_sec` | 60.0 s | Tier2 探索の最終タイムアウト（下記「諦めない」挙動の唯一の終端） |
 | `recovery_heading_min_consistency` | 0.45（T-47で0.6導入・T-51で暫定緩和） | Tier1 予測方向の信用しきい値（mean resultant length R、0〜1）。breadcrumb の向きがこれ未満なら「方向不明」として外挿せず最終目撃点をゴールにする。距離ではなく向きの一貫性で判断するのは、人が往復すると正味変位は大きいまま向きだけ逆転しうるため（2026-09-18実機でTier1が真逆へ2回走り障害物へ突っ込んだ事故を受けて導入）。診断ログ `[RECOVERY/Tier1] heading gate: ...` で R値を確認できる（判定には不使用）。ロールバックは `0.0` |

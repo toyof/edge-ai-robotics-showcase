@@ -536,7 +536,7 @@ llama.cpp の推論効率に影響した可能性がある。
    外挿し、「人が居た場所」ではなく「これから行く場所」へ Nav2 ゴールを置く。
 3. **Tier2: 自律探索** — Tier1 が空振りしたら探索へ移行する。地図がある部屋では AprilTag で
    登録済みのアンカーを巡回し（`RoomPatrolExplorer`）、未知環境では GVD の骨格から
-   「まだ見ていない方向」を選ぶ（`GvdExplorer`）。
+   「まだ見ていない方向」を選ぶ（`GateExplorer`）。
 
 最も難しかったのは **「諦めない」と「無限ループしない」の両立** だった。探索し尽くしても
 即終了せず巡回モードへ自動切替する一方、(a) 半径2.0m以内に居座って新規面積が増えない
@@ -545,10 +545,10 @@ llama.cpp の推論効率に影響した可能性がある。
 
 ## 結果
 
-状態機械は ROS2 非依存の純ロジック（`follow_recovery_logic.py` / `gvd_explorer_logic.py` /
+状態機械は ROS2 非依存の純ロジック（`follow_recovery_logic.py` / `gate_explorer_logic.py` /
 `frontier_explorer_logic.py` 等）に切り出してあり、実機なしで pytest による回帰テストを
 回せる。「修正を無効化すると実際に落ちる」ことまで確認したテストで主要な不変条件
-（ローカル/グローバル停滞判定・GATE_THROUGH の結果評価など）を固定している。
+（ローカル/グローバル停滞判定・GATE_TRAVERSAL の結果評価など）を固定している。
 
 ## 学び
 
