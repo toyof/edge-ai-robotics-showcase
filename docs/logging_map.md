@@ -46,7 +46,7 @@ KICK 39件があり、**N23-5 のスリップ棄却も3件発火していた**�
 | 速度が出ない・回頭が遅い（Nav2 側の指令） | `autonomy_launch.log` | `[controller_server]` / `[velocity_smoother]` |
 | 通路幅プロファイル（NARROW/WIDE）の切替 | `autonomy_launch.log` | `[corridor_width]` |
 | SLAM の地図更新・保存 | `autonomy_launch.log` | `slam_toolbox` / `serialize` |
-| 探索が進まない・ゲートが選ばれない | `mapping_standalone.log` | `[gvd]` / `[gvd_debug]` |
+| 探索が進まない・ゲートが選ばれない | `mapping_standalone.log` | `[explore]` / `[explore_debug]` |
 | 地図保存の成否・部屋の確定 | `mapping_standalone.log` | `[mapping]` |
 | 地図確立（タグ前スキャン→Nav2/SLAM 起動）の判断 | `mapping_standalone.log` / AI頭脳層 | `[localization_session]` |
 | タグ前スキャンの旋回・AMCL initialpose 投入 | `tag_localization.log` | `[localization]` |
@@ -130,7 +130,7 @@ KICK 39件があり、**N23-5 のスリップ棄却も3件発火していた**�
 | `localization_session_manager_node` | 地図確立（タグ前スキャン→既存マップ or SLAM）の一元管理 | `toyof_robot_ai_control` | `[localization_session]` | PUB `localization_session/status` |
 | `follow_goal_generator_node` | **追従ゴール生成とロスト時リカバリ（Tier1/Tier2）・安全ゲート群** | `toyof_robot_ai_control` | `[SAFETY]` `[FOLLOW]` `[RECOVERY]` `[STOP]` `[TRAIL]` `[CAPTURE]` | SUB `amcl_pose`, `cmd_vel_guard/blocked`, `wheel_odom/slip`, `scan_body_filtered` / PUB `cmd_vel`, `follow/person_*` |
 | `object_tracking_info_node` | 検出のトラッキング（IoU）とターゲット選択 | `toyof_robot_ai_control` | `[T-29-6]` `Target` `LOST` | SUB `detections_output`, `target_id` / PUB `object_tracking/info` |
-| `mapping_node` (`mapping_lifecycle_node`) | SLAM 探索（GVD/Frontier）・地図保存・タグ登録の起動・自己位置ジャンプ検知（N24-83）・完了時tag正対ハンドオフ（N24-79） | `toyof_robot_navigation` | `[mapping]`（`SLAM自己位置ジャンプを検知`等） `[gvd]` `[gvd_debug]` | SUB `/map`, `cmd_vel_guard/blocked`, `odometry/filtered` / PUB `cmd_vel`, `exploration/*` |
+| `mapping_node` (`mapping_lifecycle_node`) | SLAM 探索（GVD/Frontier）・地図保存・タグ登録の起動・自己位置ジャンプ検知（N24-83）・完了時tag正対ハンドオフ（N24-79） | `toyof_robot_navigation` | `[mapping]`（`SLAM自己位置ジャンプを検知`等） `[explore]` `[explore_debug]` | SUB `/map`, `cmd_vel_guard/blocked`, `odometry/filtered` / PUB `cmd_vel`, `exploration/*` |
 | `yolo_follow_node` | 人追従モードの LifecycleNode（Nav2・YOLO パイプラインを起動） | `toyof_robot_ai_control` | `[yolo_follow]` | — |
 | `yoloworld_node` | 物体探索モードの LifecycleNode | `toyof_robot_ai_control` | `[yoloworld]` | — |
 | （yoloworld worker） | YOLO-World 推論・色検証（別プロセス） | `toyof_robot_ai_control` | `[worker]` `[calibration]` | — |

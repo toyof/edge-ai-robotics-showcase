@@ -90,18 +90,18 @@ src/
 │   └── toyof_robot_navigation/
 │       ├── mapping_lifecycle_node.py          # SLAM + フロンティア探索自律地図作成（Step 5）
 │       ├── frontier_explorer_logic.py         # フロンティア探索ロジック（ROS2非依存）
-│       ├── gvd_explorer_logic.py              # GVD 探索ロジック（ROS2非依存）
-│       ├── gvd_explorer_strategy.py           # GVD 探索戦略
+│       ├── gate_explorer_logic.py              # GVD 探索ロジック（ROS2非依存）
+│       ├── gate_explorer_strategy.py           # GVD 探索戦略
 │       ├── candidate_ledger.py                 # 候補の可否判定を集約する台帳（gate/waypoint/precheck/opening/open_wpの5本、N24-74c）
 │       ├── explorer_profile.py                 # mapping限定パラメータのプロファイル集約（N24-74d）
 │       ├── explorer_factory.py                # 探索戦略ファクトリ
 │       ├── explorer_interface.py              # 探索インタフェース定義
 │       ├── map_harden_node.py                 # 壁の隙間の未知セルを占有化/ソフトコスト化して再発行（N24-54/55）
-│       ├── map_harden_logic.py                # 硬化ロジック（ROS2非依存・汎用）
+│       ├── wall_gap_logic.py                  # 壁の隙間の未知を塞ぐロジック（ROS2非依存・汎用）
 │       ├── corridor_width_monitor_node.py     # 通路幅推定・NARROW/WIDEプロファイル切替（N22-5/N24-30）
 │       ├── corridor_width_logic.py            # 通路幅判定ロジック（ROS2非依存）
 │       ├── clearance_logic.py                 # robot_safety_clearance_m からの離隔導出（N23-1）
-│       ├── nudge_safety_logic.py               # GATE_THROUGH/ノッジの前方安全確認（N24-54c）
+│       ├── nudge_safety_logic.py               # GATE_TRAVERSAL/ノッジの前方安全確認（N24-54c）
 │       ├── slam_jump_detect_logic.py           # map/odomフレーム変位比較による自己位置ジャンプ検知（N24-83）
 │       ├── tag_facing_logic.py                 # mapping正常完了後の最寄りtag正対姿勢計算（N24-79）・GUARD中断判定（N24-103）
 │       ├── room_map_save_logic.py              # room地図の保存・品質ゲート（N24-19）
@@ -119,7 +119,7 @@ src/
 │   └── toyof_robot_ai_control/
 │       ├── object_tracking_info_node.py       # YOLO検出→追従対象選択・制御誤差算出
 │       ├── follow_goal_generator_node.py      # Nav2ゴール生成・追従（下の follow_* 部品を組み立てる、RF-7）
-│       ├── follow_tier2_search.py             # 　部品: Tier2 探索（エンジン選択・送信・GATE_THROUGH・突入ノッジ）
+│       ├── follow_tier2_search.py             # 　部品: Tier2 探索（エンジン選択・送信・GATE_TRAVERSAL・突入ノッジ）
 │       ├── follow_capture.py                  # 　部品: search_object の capture 終端（接近→再測定→座標記憶）
 │       ├── follow_guard_escape.py             # 　部品: GUARD 持続ブロック・車輪空転キック・ESCAPE・停止からの復帰
 │       ├── follow_amcl_gate.py / follow_ekf_gate.py  # 　部品: 自己位置（AMCL）/ EKF 発散の安全停止と復帰

@@ -162,8 +162,8 @@ v4l2_camera は生き続けるため DDS ゴーストパブリッシャー問題
 
 **GVD/Frontier 自律探索・人追従ロストリカバリ（`mapping_lifecycle_node`, `toyof_robot_navigation`）**:
 mapping モードの地図拡張、および人追従ロスト時の Tier2 探索（→ CLAUDE.md §6.3）の両方を
-`GvdExplorer` 共有クラスが担う。GVD（一般化ボロノイ図）の骨格からフロンティア/ゲートを検出し、
-GATE_THROUGH（2レグ駆動）・エリアcommit/退役・スタック脱出などの状態機械で探索を進める
+`GateExplorer` 共有クラスが担う。GVD（一般化ボロノイ図）の骨格からフロンティア/ゲートを検出し、
+GATE_TRAVERSAL（2レグ駆動）・エリアcommit/退役・スタック脱出などの状態機械で探索を進める
 （あきらめ判断＝退役/ペナルティ/再武装は7層＋補2種、N24-74）。
 `mapping_lifecycle_node` は自己位置ジャンプ検知（`MapOdomJumpMonitor`、N24-83、
 §8参照）・探索正常完了時の既存マップNav2(AMCL)へのtag正対ハンドオフ
@@ -241,7 +241,7 @@ deactivate(current)
 |---|---|---|
 | `/state_manager/command` | `std_msgs/String` | 遷移コマンド（`"activate:llm"` 等）。LLM・他ノードの経路。受付判定は `mode/request` と共通 |
 | `/status/lifecycle`（旧 `/state_manager/status`） | `std_msgs/String` | 走っているか＋どのモードか（`IDLE`/`TRANSITIONING`/`"ACTIVE:<MODE>"` → T-42で新設、T-52でACTIVE時にモード名付与へ変更）。QoS は transient_local depth=1。standalone 起動時は各 LifecycleNode 自身が publish |
-| `/status/activity` | `std_msgs/String` | いま何をしているか `"<MODE>:<PHASE>[:<SUB>…]"`（`YOLO:TIER1` / `MAPPING:GATE_THROUGH` / `LLM:READY`）。旧 `/follow/recovery_state` を置換。語彙と照合規則は `activity_vocabulary.py`（T-42b、CLAUDE.md §3.6）。**購読側は基本この1本で判定が閉じる**——`/status/lifecycle` を併せて見る必要があるのはフェーズが存在しない状態（どのモードも走っていない／切替中）を知りたいときだけ |
+| `/status/activity` | `std_msgs/String` | いま何をしているか `"<MODE>:<PHASE>[:<SUB>…]"`（`YOLO:TIER1` / `MAPPING:GATE_TRAVERSAL` / `LLM:READY`）。旧 `/follow/recovery_state` を置換。語彙と照合規則は `activity_vocabulary.py`（T-42b、CLAUDE.md §3.6）。**購読側は基本この1本で判定が閉じる**——`/status/lifecycle` を併せて見る必要があるのはフェーズが存在しない状態（どのモードも走っていない／切替中）を知りたいときだけ |
 | `/speech/user_text` | `std_msgs/String` | speech_io_node → llm_agent_node（STT 認識テキスト） |
 | `/speech/speak_command` | `std_msgs/String` | llm_agent_node → speech_io_node（TTS 発話） |
 | `/speech/interrupt` | `std_msgs/String` | speech_io_node → llm_agent_node |
@@ -445,12 +445,12 @@ cov_vx: 0.001
 
 瞬時速度ではなく窓内の変位比・尤度比で「片輪衝突」「LiDARに映らない物への引っかかり」
 という秒オーダーの持続的な拘束を検知する（`TranslationStuckDetector` /
-`LikelihoodStuckDetector`、`wheel_odom_node`）。`stuck_evidence_mode: 'likelihood'`
+`LikelihoodStuckDetector`、`wheel_odom_node`）。`stuck_detection.method: 'likelihood_ratio'`
 が既定（2026-09-08実機検証のうえ`'ratio'`から切替済み。狭い部屋の通常直進で誤発火した
 ため）。材料は `wheel_odom/forward_raw`（棄却前の前進速度）と
 `laser_odom/motion_evidence` の尤度比。検知時は `wheel_odom/stuck`（slipとは別トピック）
 → vx棄却 ＋ `pico_bridge_node` で前進のみ `stuck_block_hold_sec`(1.0秒) ブロック
-（旋回・後退は止めない）。ロールバックは `stuck_detect_enable: false`。
+（旋回・後退は止めない）。ロールバックは `stuck_detection.enabled: false`。
 
 ### 不感帯補償中の車輪モデル信頼度宣言（N24-84/85）
 
