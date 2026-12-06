@@ -115,8 +115,8 @@
 | Metric | Value | 備考 |
 |---|---|---|
 | カスタムROS2パッケージ数 | 12 | `src/toyof_robot_*` |
-| ROS2 非依存の純ロジックモジュール | 155 | `*_logic.py`。実機・コンテナなしで `pytest` 可能（→ [Show Me the Code](#show-me-the-code)） |
-| 自動テスト | 約2,660 件 / 141 ファイル | 上記の純ロジック中心。lint 自動テスト（flake8 / pep257 / copyright、30ファイル）は除く |
+| ROS2 非依存の純ロジックモジュール | 113 | `src/` 配下の `*_logic.py`（テストを除く。`local/` を含めると 124）。実機・コンテナなしで `pytest` 可能（→ [Show Me the Code](#show-me-the-code)） |
+| 自動テスト | 約5,400 件 / 187 ファイル | CI と同じ 8 パッケージを `pytest` で収集（パラメータ展開後）。上記の純ロジック中心。lint 自動テスト（flake8 / pep257 / copyright、30ファイル）は除く。ROS2 の無い環境では 25 件が skip |
 | CI | GitHub Actions | 上記 pytest ＋ flake8 / pep257（docstring 規約）を push ごとに実行 |
 
 > 計測環境: Jetson Orin Nano 8GB, JetPack 6, Isaac ROS Dev Container

@@ -55,7 +55,9 @@ cmd_vel forward guard「GUARD」（コリドー方式、N13-8b、2026-08-13）
 ```
 watchdog_sec = 0.5
 cmd_vel_guard_use_corridor          = true
-cmd_vel_guard_corridor_half_width_m  = 0.18   # footprint半幅0.15m + 側方マージン0.03m（2026-09-11時点）
+cmd_vel_guard_corridor_half_width_m  = 0.17   # footprint半幅0.15m + 側方マージン0.02m（2026-12-01時点、N24-111e）
+cmd_vel_guard_corridor_front_chamfer_m = 0.10 # 台形: 前端から0.10mで半幅 0.15→0.17 へ広げる（0.0で長方形）
+cmd_vel_guard_corridor_front_half_width_m = 0.15
 cmd_vel_guard_corridor_front_offset_m = 0.035
 cmd_vel_guard_corridor_min_points   = 2       # 単発ノイズ点での急停止防止
 cmd_vel_guard_corridor_rear_offset_m = 0.295
@@ -67,8 +69,12 @@ cmd_vel_guard_scan_timeout_sec = 1.0
 から実行時に導出する。** マスターは以降のユーザー指示で段階的に余裕を積んでおり、
 2026-09-11時点（mapping再実施前の安全マージン確保）で **0.28**（N23-1: 0.24 →
 N23-1b 2026-09-09: 0.26 → 2026-09-11: 0.28）。側方マージンも同様に
-`cmd_vel_guard_corridor_half_width_m` 0.15→0.17→**0.18**、
-`nudge_safe_side_margin_m` 0.0→0.02→**0.03** と積まれている。
+`cmd_vel_guard_corridor_half_width_m` 0.15→0.17→0.18→0.19→**0.17**、
+`nudge_safe_side_margin_m` 0.0→0.02→0.03→0.04→**0.02** と積まれている
+（2026-12-01 N24-111e: 狭い首を越えられず 0.19→0.17 へ緩めた。あわせてN24-111e-4 で
+コリドーを台形にし、前端付近の半幅だけ 0.15 に絞って斜め進入の壁の角での誤停止を減らした。
+ロールバックは 0.19 / `front_chamfer_m: 0.0`。実機確認は未了）。
+W-14b（2026-11-28）: 前進停止の解除ヒステリシスも追加（既定 0.0＝従来と同一）。
 
 ```
 stop_clearance_m = derive_clearance(robot_safety_clearance_m,
