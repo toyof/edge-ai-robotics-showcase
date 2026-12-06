@@ -127,8 +127,8 @@ The core functions (detection, approach, following) have each been verified on t
 | Metric | Value | Notes |
 |---|---|---|
 | Custom ROS2 packages | 12 | `src/toyof_robot_*` |
-| ROS2-free pure-logic modules | 155 | `*_logic.py`, runnable under `pytest` with no robot and no container (→ [Show Me the Code](#show-me-the-code)) |
-| Automated tests | ~2,660 across 141 files | Mostly against the pure-logic modules above; excludes lint tests (flake8 / pep257 / copyright, 30 files) |
+| ROS2-free pure-logic modules | 113 | `*_logic.py` under `src/` (tests excluded; 124 including `local/`), runnable under `pytest` with no robot and no container (→ [Show Me the Code](#show-me-the-code)) |
+| Automated tests | ~5,400 across 187 files | Collected by `pytest` over the same 8 packages CI runs (after parametrization). Mostly against the pure-logic modules above; excludes lint tests (flake8 / pep257 / copyright, 30 files). 25 are skipped where ROS 2 is absent |
 | CI | GitHub Actions | Runs the pytest suite above plus flake8 / pep257 (docstring rules) on every push |
 
 > Measurement environment: Jetson Orin Nano 8GB, JetPack 6, Isaac ROS Dev Container
