@@ -193,6 +193,10 @@ GUARD（§3.1）は「前進だけを直線コリドーで見る」最終安全�
   発生源を問わず**加速だけ**を `nav2_params.yaml` の `velocity_smoother.max_accel`（直進 0.15 m/s²・回転 1.0 rad/s²）に絞る
   （`cmd_accel_limit_logic.py`）。減速・停止・安全層の 0 は即座。読めなければ絞らない。
   ロールバックは `cmd_accel_limit_enabled: false`、実機確認は W-14e-b。
+- **W-9-5b 車輪速度制御のフォールト中は前進だけ止める（2026-12-11、実機未確認）**: Pico の車輪速度制御が
+  `VC:FAULT_*` をラッチしている間、`pico_bridge_node` が GUARD・stuck の後で**前進のみ**0 にする（旋回・後退は通す）。
+  解除は `VC_RESET`、または両輪の |rps| が `wheel_fault_block_rps_min` 以上の状態が `release_sec` 続いたとき
+  （`wheel_fault_block_logic.py`）。Pico 未書き込み（`VC:NA`）では効かない。ロールバックは `wheel_fault_forward_block_enabled: false`、実機確認は W-9-5b-c。
 
 詳細 → CLAUDE.md §6.7、`docs/design_notes.md` W-8-4b / W-8-4e / N24-99d-e、`docs/physical_ai_roadmap.md` §7.1。
 

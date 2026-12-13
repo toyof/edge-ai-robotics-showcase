@@ -563,6 +563,11 @@ stallでも安全性は変わらないという判断）。**N24-79d（2026-09-1
 `guard_block_min_sec` 続いたら、タイムアウトを待たずに待ちを畳む（`tag_facing_logic.facing_abort_reason()`）。
 ロールバックは `tag_facing_guard_abort:=false`。
 
+**tag が無いまま完了したら開始位置へ戻る（N24-112、2026-12-11、実機/sim 未確認）**: 帰還先は mapping を始めた瞬間の
+map 姿勢（`_start_map_pose`、map 原点ではない）。tag があれば従来どおり tag の前、無いときだけ開始位置
+（`tag_facing_logic.plan_return_goal()`）。位置のみで向きは合わせない。状態は `MAPPING:RETURN_TO_START`。
+ロールバックは `start_return_enabled: false`。
+
 **地図の品質ゲート（N24-19、実機未検証）**: 保存した pgm の free セル数（画素値 250 以上）が既存 room の
 `room_map_min_free_ratio`（既定 0.5）倍未満なら、探索が実質失敗したとみなして既存 room とタグ座標を
 上書きせず `map/unmapped/<日時>/` へ退避する（`room_map_save_logic.count_free_cells_pgm()`）。既存が無い・
