@@ -72,8 +72,8 @@ Docker コンテナ（Jetson、ROS 2 Humble）
 |---|---|
 | `local/observability/` | Jetson ホスト向け（OTel Collector 設定・起動スクリプト） |
 | `docker/observability/` | PC（WSL）向け（Prometheus + Grafana Docker Compose）。`prod/`＝本番(Jetson受信・:9090/:3000)と`dev/`＝ローカル検証(:9091/:3001)を完全分離。データは `data/` bind mount・git管理外 |
-| `src/toyof_robot_observability/` | ROS 2 ノード（work_event_node / metrics_node） |
-| `src/toyof_robot_bringup/launch/observability.launch.py` | launch ファイル |
+| `src/eair_observability/` | ROS 2 ノード（work_event_node / metrics_node） |
+| `src/eair_bringup/launch/observability.launch.py` | launch ファイル |
 
 ---
 
@@ -133,11 +133,11 @@ Grafana ダッシュボードの変数に `instance` フィルタを追加する
 
 `inference_latency_ms{model}` は **各AIノードが計測して publish → metrics_node が集約**
 する 3A 方式で収集する（SDK を各ノードで直接叩かない）。producer 側の定型実装は
-`toyof_robot_observability` の再利用ヘルパ `LatencyReporter` に集約した。各AIノードは
+`eair_observability` の再利用ヘルパ `LatencyReporter` に集約した。各AIノードは
 以下の数行を足すだけで計測区間を `/metrics/inference_latency` に流せる。
 
 ```python
-from toyof_robot_observability.latency_reporter import LatencyReporter
+from eair_observability.latency_reporter import LatencyReporter
 
 # __init__ で1回だけ生成（model は "yolo" | "depth" | "llm" | "stt"）
 self._latency = LatencyReporter(self, 'yolo')
@@ -147,7 +147,7 @@ with self._latency.measure():
     result = self._infer(image)
 ```
 
-- **fail-open**: `toyof_robot_interfaces` 未導入・publisher 生成失敗・publish 失敗の
+- **fail-open**: `eair_interfaces` 未導入・publisher 生成失敗・publish 失敗の
   いずれでも例外を外へ投げず warn ログのみ（`report` が no-op 化）。可観測性の計測が
   推論本体を止めないための設計。
 - **時刻源**: `Stopwatch` は既定で `time.monotonic`。逆転（クロックスキュー）は 0.0 に

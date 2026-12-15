@@ -82,7 +82,7 @@ MCP化の土台となる既存実装（`multi_agent_fleet.md` F-1-1〜F-1-6、20
 |---|---|---|
 | `room_object_memory_logic.py` | `record_object(agent_id, name, x, y, confidence, timestamp)` / `query_latest_object(name)`（timestamp最大優先で競合解決） | なし（pytest対象） |
 | `map/rooms/<name_id>/objects.yaml` | room（`name_id`）単位の物体観測履歴。map座標のみ保持しframe名を持たないため prefix 化の影響を受けない | — |
-| `toyof_robot_interfaces/msg/ObjectFound.msg` | `agent_id`/`name`/`x`/`y`/`confidence`/`timestamp`/`name_id` + `Header` | あり |
+| `eair_interfaces/msg/ObjectFound.msg` | `agent_id`/`name`/`x`/`y`/`confidence`/`timestamp`/`name_id` + `Header` | あり |
 | `/fleet/object_found`（グローバルトピック、transient_local） | 各エージェントが物体を確定するたび publish、他エージェントが subscribe してマージ | あり |
 | `ai_mode_manager_node._save_object_memory()` | 物体確定時に record_object() 保存 → publish の起点 | あり |
 | `robot_agent.py` (`memory_query`/`_navigate_to_coords`) | LLM 経由で「〜はどこ？」を受けて記憶座標へナビゲーション | あり |
@@ -297,7 +297,7 @@ jetson01 / jetson02 / PC カメラ（subagent_vision）…
 | D2 ロボの列挙 | `local/robot_ops/fleet.json` の `robots[].id` を正とする（`fleet_config.py` を再利用） | 運用画面（N-VIZ-9）とフリート構成表を1つに保つ。DDS discovery で「見えているか」は `fleet_status` に `reachable` として添える |
 | D3 トピック名 | `/<robot_id>/` + 相対名で組み立てる。`/fleet/*` だけグローバル | §3.5 の namespace 運用そのもの。`robot_id` が空（無印運用）なら前置しない（`robot_ns.sh` と同じ規則） |
 | D4 executor | `MultiThreadedExecutor` を別スレッドで spin し、MCP の非同期ハンドラからは Future で待つ | MCP サーバーのイベントループと rclpy の spin を同じスレッドで回さない（F-4-4 の ACK 窓問題と同じ構造） |
-| D5 F-4 の集計 | `FleetSearchCoordinator` を**ファイル単位で読み込んで再利用**する（`toyof_robot_ai_control` パッケージには依存しない） | ROS2 非依存の純ロジックなので PC でも動く。パッケージ依存にすると Isaac ROS 依存で PC ビルドが落ちる（F-3-1 で踏んだ） |
+| D5 F-4 の集計 | `FleetSearchCoordinator` を**ファイル単位で読み込んで再利用**する（`eair_ai_control` パッケージには依存しない） | ROS2 非依存の純ロジックなので PC でも動く。パッケージ依存にすると Isaac ROS 依存で PC ビルドが落ちる（F-3-1 で踏んだ） |
 | D6 承認 | 動かす tool は `ToolAnnotations(destructiveHint=True)`。サーバー側でも `--allow-motion` 起動フラグが無ければ `fleet_switch_mode`/`fleet_tell` を**登録しない** | クライアントの承認 UI に頼り切らない二重の鍵。既定は「見る・探す・止める」だけ |
 
 ## 10.5 前提と順序
@@ -305,7 +305,7 @@ jetson01 / jetson02 / PC カメラ（subagent_vision）…
 | 順 | 内容 | 状態 |
 |---|---|---|
 | 0 | F-3-2 RMW 統一（Jetson=Cyclone / PC=Fast DDS の混在解消）と `ROS_DOMAIN_ID` 分離 | 設計確定・未実装（`docs/fleet_dds_design.md`） |
-| 1 | F-4-6b（Jetson・PC の `toyof_robot_interfaces` 一致確認） | 手順書完了・実施待ち |
+| 1 | F-4-6b（Jetson・PC の `eair_interfaces` 一致確認） | 手順書完了・実施待ち |
 | 2 | **P2a**: `fleet_status` / `fleet_stop` / `fleet_search`（動かさない3本＋停止） | 未着手 |
 | 3 | **P2b**: `fleet_switch_mode`（`--allow-motion`） | 未着手 |
 | 4 | **P3**: `fleet_tell`（ロボ LLM への依頼） | 未着手。F-4-5 の後が望ましい |
@@ -355,7 +355,7 @@ jetson01 / jetson02 / PC カメラ（subagent_vision）…
 - **安全**: GUARD はこの経路の命令にも等しく効く（モーター直前にあるため）が、物理的な非常停止の代わりにはならない。`cmd_vel` / `navigate_to_pose` は tool にしない（S1）。
 - **同時操作**: Claude と人間（Lichtblick）が同時に命令したら、ロボ側 single-flight（T-55）が `BUSY` で断る。MCP 側では調停しない（Q-P3）。
 - **ROS2 依存**: `rclpy` は PC の Humble 前提。無い環境では Phase 1 の 4 本だけで起動する（D1）。
-- **検証の限界**: 実機（Jetson）との接続は F-4-6b（`toyof_robot_interfaces` の一致確認）が先。クラウドデスクでは純ロジック＋stdio E2E までしか確認できない。
+- **検証の限界**: 実機（Jetson）との接続は F-4-6b（`eair_interfaces` の一致確認）が先。クラウドデスクでは純ロジック＋stdio E2E までしか確認できない。
 
 ### 承認後に起票するもの
 

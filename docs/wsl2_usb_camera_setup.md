@@ -133,6 +133,6 @@ ros2 topic hz /image_raw --window 5
 
 ## 関連
 
-- 使用先: `todo/multi_agent_fleet.md` F-3-1f（`toyof_robot_subagent_vision`
+- 使用先: `todo/multi_agent_fleet.md` F-3-1f（`eair_subagent_vision`
   パッケージの実カメラE2E確認）
 - 参考: usbipd-win公式（https://github.com/dorssel/usbipd-win）

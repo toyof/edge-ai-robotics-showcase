@@ -7,7 +7,7 @@
 > **T-55（2026-09-24）以降、モード切替命令は単一実行（single-flight）**——遷移中の命令は
 > `BUSY` で即拒否される。本ファイルのコマンド例は `/state_manager/command` への `topic pub`
 > のままだが、これは受付判定を通る「送りっぱなし」経路として現在も動作する。受付結果
-> （`ACCEPTED`/`BUSY`等）を確認したい場合はサービス `mode/request`（`toyof_robot_interfaces/srv/SwitchMode`）
+> （`ACCEPTED`/`BUSY`等）を確認したい場合はサービス `mode/request`（`eair_interfaces/srv/SwitchMode`）
 > を使う（→ `docs/robot_architecture.md` §該当節、CLAUDE.md §6.6 T-55）。
 
 ---
@@ -23,7 +23,7 @@ bash bringups/bringup_hardware.sh
 
 # ターミナル2: 第3層（AI頭脳。mapping_node もここで登録される）
 source install/setup.bash
-ros2 launch toyof_robot_bringup ai_core_managers.launch.py
+ros2 launch eair_bringup ai_core_managers.launch.py
 
 # ターミナル3: フロンティア探索開始
 ros2 topic pub --once /state_manager/command std_msgs/String "{data: 'activate:mapping'}"
@@ -48,7 +48,7 @@ bash bringups/bringup_hardware.sh
 
 # ターミナル2: mapping のみ直接起動（lifecycle_manager が自動で configure→activate）
 source install/setup.bash
-ros2 launch toyof_robot_bringup ai_core_managers.launch.py standalone:=true mode:=mapping
+ros2 launch eair_bringup ai_core_managers.launch.py standalone:=true mode:=mapping
 
 
 ```
@@ -198,11 +198,11 @@ on_cleanup で SLAM サブプロセスを SIGINT → SIGKILL で終了
 
 | ファイル | 役割 |
 |---|---|
-| `src/toyof_robot_navigation/toyof_robot_navigation/mapping_lifecycle_node.py` | SLAM 起動・探索ループ管理 |
-| `src/toyof_robot_ai_control/toyof_robot_ai_control/frontier_explorer_logic.py` | フロンティア検出・選択ロジック（ROS2 非依存） |
-| `src/toyof_robot_bringup/launch/autonomy.launch.py` | SLAM/Nav2 起動（`mode:=slam_nav` で SLAM Toolbox + Nav2 セット、旧 slam_with_nav.launch.py を統合。[[navigation]] Issue-12） |
-| `src/toyof_robot_bringup/config/mapper_params_online_async.yaml` | SLAM Toolbox パラメータ |
-| `src/toyof_robot_bringup/config/nav2_params.yaml` | Nav2 パラメータ |
+| `src/eair_navigation/eair_navigation/mapping_lifecycle_node.py` | SLAM 起動・探索ループ管理 |
+| `src/eair_ai_control/eair_ai_control/frontier_explorer_logic.py` | フロンティア検出・選択ロジック（ROS2 非依存） |
+| `src/eair_bringup/launch/autonomy.launch.py` | SLAM/Nav2 起動（`mode:=slam_nav` で SLAM Toolbox + Nav2 セット、旧 slam_with_nav.launch.py を統合。[[navigation]] Issue-12） |
+| `src/eair_bringup/config/mapper_params_online_async.yaml` | SLAM Toolbox パラメータ |
+| `src/eair_bringup/config/nav2_params.yaml` | Nav2 パラメータ |
 
 ---
 
@@ -595,7 +595,7 @@ Nav2 の初期姿勢を自動投入する。設計・スキーマ（`tag_db.yaml
 
 ```bash
 source install/setup.bash
-ros2 launch toyof_robot_bringup ai_core_managers.launch.py \
+ros2 launch eair_bringup ai_core_managers.launch.py \
   standalone:=true mode:=mapping tag_size:=0.075
 ```
 
@@ -648,7 +648,7 @@ mapping_lifecycle_node の on_configure
 
 ```bash
 source install/setup.bash
-ros2 launch toyof_robot_bringup ai_core_managers.launch.py \
+ros2 launch eair_bringup ai_core_managers.launch.py \
   standalone:=true mode:=mapping tag_size:=0.075
 ```
 
@@ -737,9 +737,9 @@ Phase B: 解決したマップで Nav2 本起動
 
 | ファイル | 役割 |
 |---|---|
-| `src/toyof_robot_localization/toyof_robot_localization/tag_localization_manager_node.py` | Nav2モード: タグ探索・T_map_base算出・/initialpose投入 |
-| `src/toyof_robot_localization/toyof_robot_localization/tag_map_recorder_node.py` | SLAMモード: タグ検出→tag_db.yaml書き込み・name_id自動付与 |
-| `src/toyof_robot_localization/toyof_robot_localization/tag_localization_logic.py` | ROS2非依存ロジック（DB読み書き・pose計算・グルーピング） |
+| `src/eair_localization/eair_localization/tag_localization_manager_node.py` | Nav2モード: タグ探索・T_map_base算出・/initialpose投入 |
+| `src/eair_localization/eair_localization/tag_map_recorder_node.py` | SLAMモード: タグ検出→tag_db.yaml書き込み・name_id自動付与 |
+| `src/eair_localization/eair_localization/tag_localization_logic.py` | ROS2非依存ロジック（DB読み書き・pose計算・グルーピング） |
 | `bringups/bringup_nav2_with_apriltag.sh` | Nav2モード bringup（Phase A/B 2段階起動） |
 | `bringups/bringup_slam_with_apriltag.sh` | SLAMモード bringup（レガシー系統、mapping standaloneでも代替可） |
 
@@ -753,7 +753,7 @@ Nav2起動／Nav2killを行っていた。そのため **AIモードを1回切�
 コンテキストが毎回作り直され**、VRAM断片化の蓄積によるクラッシュ（T-26-1、実機で無関係な
 場所を自律走行してしまう事故に発展）を招いていた。
 
-`localization_session_manager_node`（`toyof_robot_ai_control`）はこれを解消する設計で、
+`localization_session_manager_node`（`eair_ai_control`）はこれを解消する設計で、
 **Nav2/AMCL の生死管理を専用の常駐 Lifecycle ノードに一元集約**し、AIモード切替を跨いで
 保持する（T-AT-6-4）。`ai_mode_manager` の排他ローテーション対象外で、起動直後に自己
 `trigger_configure()`/`trigger_activate()` する（他ノードからの明示起動は不要）。
@@ -819,11 +819,11 @@ stateDiagram-v2
 
 | ファイル | 役割 |
 |---|---|
-| `src/toyof_robot_ai_control/toyof_robot_ai_control/localization_session_manager_node.py` | 常駐 Lifecycle ノード本体（サービス/トピック・Nav2プロセス管理） |
-| `src/toyof_robot_ai_control/toyof_robot_ai_control/localization_session_logic.py` | セッション状態機械（ROS2非依存、pytest対象） |
-| `src/toyof_robot_ai_control/toyof_robot_ai_control/localization_session_client.py` | 各AIモードから呼ぶクライアントヘルパー（`ensure_localization_established()`） |
-| `src/toyof_robot_ai_control/toyof_robot_ai_control/nav_launch_selector.py` | タグ前スキャン・既存マップ判定・Nav2起動の副作用実装 |
-| `src/toyof_robot_ai_control/toyof_robot_ai_control/ai_mode_manager_node.py` | 地図確立ゲート（`_is_map_required()`/`_ensure_localization_session()`） |
+| `src/eair_ai_control/eair_ai_control/localization_session_manager_node.py` | 常駐 Lifecycle ノード本体（サービス/トピック・Nav2プロセス管理） |
+| `src/eair_ai_control/eair_ai_control/localization_session_logic.py` | セッション状態機械（ROS2非依存、pytest対象） |
+| `src/eair_ai_control/eair_ai_control/localization_session_client.py` | 各AIモードから呼ぶクライアントヘルパー（`ensure_localization_established()`） |
+| `src/eair_ai_control/eair_ai_control/nav_launch_selector.py` | タグ前スキャン・既存マップ判定・Nav2起動の副作用実装 |
+| `src/eair_ai_control/eair_ai_control/ai_mode_manager_node.py` | 地図確立ゲート（`_is_map_required()`/`_ensure_localization_session()`） |
 
 ---
 
@@ -849,7 +849,7 @@ bash bringups/bringup_hardware.sh          # センサー・カメラのみ。Na
 
 # ターミナル2: yolo standalone
 source install/setup.bash
-ros2 launch toyof_robot_bringup ai_core_managers.launch.py \
+ros2 launch eair_bringup ai_core_managers.launch.py \
   standalone:=true mode:=yolo
 # → yolo_follow_lifecycle_node が Nav2(local-only) + YOLO を自動起動・activate
 ```
@@ -863,7 +863,7 @@ bash bringups/bringup_hardware.sh          # センサー・カメラのみ
 
 # ターミナル2: yolo standalone + recovery
 source install/setup.bash
-ros2 launch toyof_robot_bringup ai_core_managers.launch.py \
+ros2 launch eair_bringup ai_core_managers.launch.py \
   standalone:=true mode:=yolo recovery_mode:=on 2>&1 | tee /tmp/yolo_recovery.log
 # → yolo_follow_lifecycle_node が SLAM + Nav2(slam_nav) + YOLO を自動起動・activate
 # → goal_frame=map。ロスト時 Tier1(先回り) → Tier2(フロンティア探索)
@@ -1019,10 +1019,10 @@ GVD/Frontier が `is_complete()==True`（地図を探索し尽くした）を返
 
 | ファイル | 役割 |
 |---|---|
-| `src/toyof_robot_ai_control/toyof_robot_ai_control/yolo_follow_lifecycle_node.py` | メイン Lifecycle ノード |
-| `src/toyof_robot_ai_control/toyof_robot_ai_control/follow_goal_generator_node.py` | Nav2 ゴール生成・Tier 制御 |
-| `src/toyof_robot_ai_control/toyof_robot_ai_control/follow_recovery_logic.py` | Tier 状態機械・先回り点算出（ROS2非依存） |
-| `src/toyof_robot_bringup/config/follow_v0.yaml` | 追従パラメータ（Tier1/2 タイムアウト等） |
+| `src/eair_ai_control/eair_ai_control/yolo_follow_lifecycle_node.py` | メイン Lifecycle ノード |
+| `src/eair_ai_control/eair_ai_control/follow_goal_generator_node.py` | Nav2 ゴール生成・Tier 制御 |
+| `src/eair_ai_control/eair_ai_control/follow_recovery_logic.py` | Tier 状態機械・先回り点算出（ROS2非依存） |
+| `src/eair_bringup/config/follow_v0.yaml` | 追従パラメータ（Tier1/2 タイムアウト等） |
 | `todo/object_tracking_recovery.md` | 実装ロードマップ・検証ログ |
 
 ### VRAM 解放戦略（T-16-6）
@@ -1155,17 +1155,17 @@ docker compose -f docker/sim/docker-compose.yml --profile gui run --rm sim-gui
 
 # ── コンテナ内でビルド（初回） ───────────────────────────────────
 colcon build --packages-select \
-  toyof_robot_interfaces toyof_robot_bringup toyof_robot_ai_control \
+  eair_interfaces eair_bringup eair_ai_control \
   --symlink-install
 source install/setup.bash
 
 # ── Terminal 1: sim ハードウェア層 ──────────────────────────────
-ros2 launch toyof_robot_bringup sim_hardware_bringup.launch.py
+ros2 launch eair_bringup sim_hardware_bringup.launch.py
 # GUI 起動したい場合:
-ros2 launch toyof_robot_bringup sim_hardware_bringup.launch.py gui:=true
+ros2 launch eair_bringup sim_hardware_bringup.launch.py gui:=true
 
 # ── Terminal 2: mapping（スタンドアロン）───────────────────────
-ros2 launch toyof_robot_bringup ai_core_managers.launch.py \
+ros2 launch eair_bringup ai_core_managers.launch.py \
   standalone:=true mode:=mapping use_sim_time:=true
 
 # ── (任意) Terminal 3: teleop で手動確認 ──────────────────────
@@ -1190,8 +1190,8 @@ ros2 run rviz2 rviz2
 |---|---|
 | `docker/sim/Dockerfile` | Gazebo Classic 11 + slam-toolbox + nav2 を含む x86 向けイメージ |
 | `docker/sim/docker-compose.yml` | ヘッドレス / GUI 両対応の compose 定義 |
-| `src/toyof_robot_bringup/urdf/robot_sim.urdf.xacro` | Gazebo プラグイン付きロボットモデル（実機 URDF は変更しない） |
-| `src/toyof_robot_bringup/worlds/simple_room.world` | 部屋A + 廊下（0.8m） + 部屋B のテスト world |
-| `src/toyof_robot_bringup/launch/sim_hardware_bringup.launch.py` | Gazebo 起動・ロボットスポーン・odom/scan ブリッジ |
+| `src/eair_bringup/urdf/robot_sim.urdf.xacro` | Gazebo プラグイン付きロボットモデル（実機 URDF は変更しない） |
+| `src/eair_bringup/worlds/simple_room.world` | 部屋A + 廊下（0.8m） + 部屋B のテスト world |
+| `src/eair_bringup/launch/sim_hardware_bringup.launch.py` | Gazebo 起動・ロボットスポーン・odom/scan ブリッジ |
 
 ---

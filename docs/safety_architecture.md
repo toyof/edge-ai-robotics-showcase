@@ -267,7 +267,7 @@ T-AT-6-21 のゲートA（AMCL共分散発散）は AMCL 起動時のみ有効�
 RVizで目視発見。ログ・既存の安全ゲートいずれにも異常値が記録されていなかった）。
 
 `mapping_lifecycle_node` の `MapOdomJumpMonitor`（`slam_jump_detect_logic.py`、
-`toyof_robot_navigation`、ROS2非依存）が既存の2Hzポーズサンプリングに相乗りし、
+`eair_navigation`、ROS2非依存）が既存の2Hzポーズサンプリングに相乗りし、
 直近 `window_sec`（3.0秒）の窓で「mapフレームでの変位」と「odomフレーム
 （EKF、短期的には信頼できるdead-reckoning）での変位」を比較する。両者の差
 （excess）が `jump_threshold_m`（**0.5m**）を `jump_consecutive_limit`

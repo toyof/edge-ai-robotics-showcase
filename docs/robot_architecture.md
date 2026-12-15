@@ -119,7 +119,7 @@ YOLO用の `format_converter`（rgb8）とは別系統にして影響を分離�
 は未導入（ワークスペースには `isaac_ros_apriltag_interfaces` のみ存在）で、低頻度用途のため当面CPU版
 `ros-humble-apriltag-ros`（インストール済み）を使う方針（2026-07-07）。
 
-### C++ コンポーネント（toyof_robot_ai_vision）
+### C++ コンポーネント（eair_ai_vision）
 
 - `AISpatialEstimatorNode` と `TensorToDepthImageNode` は `ComposableNode` として `ai_perception_container` に内包される
 - ゼロコピー通信（NITROS）を使用するため、`use_intra_process_comms: True` が必須
@@ -160,7 +160,7 @@ v4l2_camera は生き続けるため DDS ゴーストパブリッシャー問題
 | `slam` | SLAM Toolbox による地図作成（+ `mapping_lifecycle_node` によるGVD/Frontier自律探索、下記） |
 | `nav`  | AMCL による自己位置推定 + ナビゲーション |
 
-**GVD/Frontier 自律探索・人追従ロストリカバリ（`mapping_lifecycle_node`, `toyof_robot_navigation`）**:
+**GVD/Frontier 自律探索・人追従ロストリカバリ（`mapping_lifecycle_node`, `eair_navigation`）**:
 mapping モードの地図拡張、および人追従ロスト時の Tier2 探索（→ CLAUDE.md §6.3）の両方を
 `GateExplorer` 共有クラスが担う。GVD（一般化ボロノイ図）の骨格からフロンティア/ゲートを検出し、
 GATE_TRAVERSAL（2レグ駆動）・エリアcommit/退役・スタック脱出などの状態機械で探索を進める
@@ -230,11 +230,11 @@ deactivate(current)
 - drop_caches の実施タイミングはノードごとに異なる（重いモデルロード直前）: yolo_follow は `ai_perception_container` kill+sleep 直後、yoloworld は worker `Popen` 直前、llm は llama-server 起動直前（`process_utils.drop_page_cache()`）
 - yolo / yoloworld が `deactivate:X` で停止した後は `ai_mode_manager_node` が自動で `activate:llm` を発行し LLM モードへ復帰する。ノード自身が終了する場合（yolo ストップワード・yoloworld タイムアウト/発見）はノード側が直接 `activate:llm` を publish するため二重起動にはならない
 
-切り替えコマンド: サービス `mode/request`（`toyof_robot_interfaces/srv/SwitchMode`）に `"activate:llm"` 等を送ると、受付結果（`ACCEPTED` / 遷移中なら `BUSY` …）が返る。従来の `/state_manager/command` トピックも同じ受付判定を通る（断られても送り手には返らない）。**遷移は同時に1つだけで、遷移中の命令は並べずに即拒否する**（T-55、`docs/design_notes.md`）。
+切り替えコマンド: サービス `mode/request`（`eair_interfaces/srv/SwitchMode`）に `"activate:llm"` 等を送ると、受付結果（`ACCEPTED` / 遷移中なら `BUSY` …）が返る。従来の `/state_manager/command` トピックも同じ受付判定を通る（断られても送り手には返らない）。**遷移は同時に1つだけで、遷移中の命令は並べずに即拒否する**（T-55、`docs/design_notes.md`）。
 
 | サービス | 型 | 役割 |
 |---|---|---|
-| `mode/request` | `toyof_robot_interfaces/srv/SwitchMode` | 遷移命令（`activate:<mode>[:<object>]` / `deactivate:<mode>` / `stop` / `mode:auto\|manual`）と、副作用の無い問い合わせ `status`（受付中の命令・制御モード） |
+| `mode/request` | `eair_interfaces/srv/SwitchMode` | 遷移命令（`activate:<mode>[:<object>]` / `deactivate:<mode>` / `stop` / `mode:auto\|manual`）と、副作用の無い問い合わせ `status`（受付中の命令・制御モード） |
 | `mode/stop` | `std_srvs/srv/Trigger` | いま動いているモードを停止（標準型なので独自型が解決できない環境でも届く） |
 
 | トピック | 型 | 役割 |
@@ -390,7 +390,7 @@ EKF (robot_localization, ekf.yaml)
   /imu/data_aligned — vyaw のみ使用
   → /odometry/filtered → Nav2
 
-laser_odom_node（N24-68, toyof_robot_vehicle。既定 true で起動する）
+laser_odom_node（N24-68, eair_vehicle。既定 true で起動する）
   並進限定レーザーオドメトリ。回転Δθはジャイロから既知として与え、
   scan-to-scanではなく「約1秒前のスキャン」（`baseline_sec` 1.0、N24-72）と
   突き合わせて並進2自由度の格子探索へ縮退。EKFへは繋がない（N24-68cで確定・観測専用）。
@@ -536,7 +536,7 @@ ROS と MCU の二重停止機構により、片方が死んでもロボット�
 # 13 マルチエージェント連携（フリート、F-1 / F-4）
 
 上記1〜12は単一ロボット（Jetson Orin Nano）内で完結する構成。これとは独立に、
-**固定PCカメラで死角を補完するサブエージェント**（`toyof_robot_subagent_vision`、
+**固定PCカメラで死角を補完するサブエージェント**（`eair_subagent_vision`、
 Isaac ROS非依存・x86/WSL2で動作）が同じ map 座標系を共有する別プロセスとして存在する。
 
 ```
@@ -564,13 +564,13 @@ Isaac ROS非依存・x86/WSL2で動作）が同じ map 座標系を共有する�
 オンデマンドの実体は**モデルの遅延ロードと画像購読の張り外し**であり、推論のスキップだけでは
 帯域は空かない点に注意（WiFi帯域を消費しているのは常時稼働の画像購読そのもの）。要求側の集計
 ロジックは `fleet_search_logic.py`、カメラ側の参加可否・モデル寿命判定は `on_demand_policy_logic.py`
-（いずれも `toyof_robot_ai_control`/`toyof_robot_subagent_vision` の純ロジック、ROS2非依存）。
+（いずれも `eair_ai_control`/`eair_subagent_vision` の純ロジック、ROS2非依存）。
 実際に止めるべき購読は `subagent_vision_node` 自身ではなく `image_republish_node`（現行の
 `subagent_vision.launch.py` が挟む中継ノード）で、対処は republish を廃し `subagent_vision_node` が
 `CompressedImage` を直接購読するよう変更すること（未実装）。
 
 **⚠ フリートは RMW 混在のまま動いている**（Jetson のみ `rmw_cyclonedds_cpp`、PC/Pi3 は Humble
-既定の `rmw_fastrtps_cpp`）。3ホストで `toyof_robot_interfaces` のビルドを揃えないと、メッセージ型の
+既定の `rmw_fastrtps_cpp`）。3ホストで `eair_interfaces` のビルドを揃えないと、メッセージ型の
 変更（`ObjectFound.msg` への `request_id` 追加等）が DDS の型ハッシュ不一致として現れ、購読が
 **エラーもログも無く黙って不成立**になる。
 
