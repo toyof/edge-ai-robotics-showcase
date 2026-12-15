@@ -27,7 +27,7 @@ KICK 39件があり、**N23-5 のスリップ棄却も3件発火していた**�
    （`absent`/`missing_layers`）も明示するため、本節が起票された「SLIP 0件」の
    誤断定はこの一手で防げる。**
 
-ログのタグは `src/toyof_robot_observability/toyof_robot_observability/log_vocabulary.py`
+ログのタグは `src/eair_observability/eair_observability/log_vocabulary.py`
 の閉じた語彙で管理する（本ファイル §1 の「grep するタグ」列と対応）。新しいタグを
 書くときはそちらへ登録すること（`test_log_vocabulary.py` が未登録タグを検出する）。
 
@@ -86,21 +86,21 @@ KICK 39件があり、**N23-5 のスリップ棄却も3件発火していた**�
 
 | ノード | 担当機能 | パッケージ | 代表ログタグ | 主要トピック |
 |---|---|---|---|---|
-| `pico_bridge_node` | **モーターへの唯一の出口。** cmd_vel ゲート（GUARD）・不感帯補償・Pico シリアル | `toyof_robot_vehicle` | `[GUARD]` `[DEADBAND]` `[pico]` | SUB `cmd_vel`, `wheel_odom/slip` / PUB `cmd_vel_guard/blocked`, `cmd_vel_guard/blocked_kind`, `pico/*`, `pico/deadband_state`（N24-84） |
-| `wheel_odom_node` | 車輪オドメトリ（vx のみ）・スリップ検知・拘束検知（stuck）・不感帯補償中の信頼度宣言 | `toyof_robot_vehicle` | `SLIP DETECTED` `Slip cleared` `[STUCK]` `[STUCK-LR]`（N24-70/73） `[WHEEL]`（不感帯補償中、N24-84） | SUB `pico/rev_*`, `pico/enc_ts_ms`, `pico/deadband_state`, `laser_odom/motion_evidence` / PUB `wheel_odom`, `wheel_odom/slip`, `wheel_odom/slip_debug`, `wheel_odom/stuck`, `wheel_odom/forward_raw` |
-| `imu_node` (`imu.py`) | IMU 生値・ZUPT バイアス再推定・アンチエイリアス標本化 | `toyof_robot_sensor` | `[ZUPT]` `Calibration` | PUB `imu/data_raw`, `imu/mag`, `imu/temp` |
+| `pico_bridge_node` | **モーターへの唯一の出口。** cmd_vel ゲート（GUARD）・不感帯補償・Pico シリアル | `eair_vehicle` | `[GUARD]` `[DEADBAND]` `[pico]` | SUB `cmd_vel`, `wheel_odom/slip` / PUB `cmd_vel_guard/blocked`, `cmd_vel_guard/blocked_kind`, `pico/*`, `pico/deadband_state`（N24-84） |
+| `wheel_odom_node` | 車輪オドメトリ（vx のみ）・スリップ検知・拘束検知（stuck）・不感帯補償中の信頼度宣言 | `eair_vehicle` | `SLIP DETECTED` `Slip cleared` `[STUCK]` `[STUCK-LR]`（N24-70/73） `[WHEEL]`（不感帯補償中、N24-84） | SUB `pico/rev_*`, `pico/enc_ts_ms`, `pico/deadband_state`, `laser_odom/motion_evidence` / PUB `wheel_odom`, `wheel_odom/slip`, `wheel_odom/slip_debug`, `wheel_odom/stuck`, `wheel_odom/forward_raw` |
+| `imu_node` (`imu.py`) | IMU 生値・ZUPT バイアス再推定・アンチエイリアス標本化 | `eair_sensor` | `[ZUPT]` `Calibration` | PUB `imu/data_raw`, `imu/mag`, `imu/temp` |
 | `imu_filter_node` | Madgwick 姿勢フィルタ（外部パッケージ） | `imu_filter_madgwick` | — | SUB `imu/data_raw` / PUB `imu/data` |
-| `imu_yaw_aligner_node` | IMU ヨーの基準合わせ | `toyof_robot_vehicle` | `Input IMU` | SUB `/imu/data` / PUB `/imu/data_aligned` |
+| `imu_yaw_aligner_node` | IMU ヨーの基準合わせ | `eair_vehicle` | `Input IMU` | SUB `/imu/data` / PUB `/imu/data_aligned` |
 | `ekf_filter_node` | EKF（**回転＝ジャイロ / 並進＝車輪**、Issue-21） | `robot_localization` | — | PUB `odometry/filtered` |
-| `scan_filter_node` | LiDAR の自車体・追従対象マスク | `toyof_robot_vehicle` | `BoxFilter` | SUB `scan` / PUB `scan_body_filtered`, `scan_target_filtered` |
+| `scan_filter_node` | LiDAR の自車体・追従対象マスク | `eair_vehicle` | `BoxFilter` | SUB `scan` / PUB `scan_body_filtered`, `scan_target_filtered` |
 | `ydlidar_ros2_driver_node` | LiDAR ドライバ | `ydlidar_ros2_driver` | — | PUB `scan` |
 | `robot_state_publisher` | URDF → TF（`frame_prefix` で namespace 対応） | `robot_state_publisher` | — | PUB `/tf`, `/tf_static` |
-| `work_event_node` | 可観測性: 作業イベント→OTel | `toyof_robot_observability` | `[work_event]` `[mission]` | SUB `status/activity`, `observability/log_event` |
-| `metrics_node` | 可観測性: tegrastats/vmstat/トピックレート→OTel | `toyof_robot_observability` | `[latency]` `OTel` | SUB `object_tracking/info` ほか |
-| `ash_sampler_node` | 可観測性: ASH（activity × 待ち事象を1Hzで記録、稼働時間の内訳集計用） | `toyof_robot_observability` | `[ASH]` | SUB `status/lifecycle`, `status/activity`, `cmd_vel_guard/blocked_kind`, `pico/deadband_state`, `wheel_odom{,/slip,/stuck}`, `cmd_vel` → `runs/<run_id>/ash.jsonl`（集計は `scripts/ash_report.py`） |
-| `pico_stub_node` | （sim のみ）Pico の代替。GUARD は実機と同一ロジック | `toyof_robot_vehicle` | `[GUARD]` `[PicoStub]` | 実機の `pico_bridge_node` と同じ |
-| `imu_sim_node` | （sim のみ）IMU 代替 | `toyof_robot_vehicle` | `[imu_sim]` | PUB `imu/data_raw` |
-| `laser_odom_node`（N24-68、既定 true で起動する） | 並進限定レーザーオドメトリ。EKF未接続・観測専用 | `toyof_robot_vehicle` | `[laser_odom]` | SUB `scan_target_filtered`, `imu/data_aligned`, `wheel_odom` / PUB `laser_odom`, `laser_odom/debug` |
+| `work_event_node` | 可観測性: 作業イベント→OTel | `eair_observability` | `[work_event]` `[mission]` | SUB `status/activity`, `observability/log_event` |
+| `metrics_node` | 可観測性: tegrastats/vmstat/トピックレート→OTel | `eair_observability` | `[latency]` `OTel` | SUB `object_tracking/info` ほか |
+| `ash_sampler_node` | 可観測性: ASH（activity × 待ち事象を1Hzで記録、稼働時間の内訳集計用） | `eair_observability` | `[ASH]` | SUB `status/lifecycle`, `status/activity`, `cmd_vel_guard/blocked_kind`, `pico/deadband_state`, `wheel_odom{,/slip,/stuck}`, `cmd_vel` → `runs/<run_id>/ash.jsonl`（集計は `scripts/ash_report.py`） |
+| `pico_stub_node` | （sim のみ）Pico の代替。GUARD は実機と同一ロジック | `eair_vehicle` | `[GUARD]` `[PicoStub]` | 実機の `pico_bridge_node` と同じ |
+| `imu_sim_node` | （sim のみ）IMU 代替 | `eair_vehicle` | `[imu_sim]` | PUB `imu/data_raw` |
+| `laser_odom_node`（N24-68、既定 true で起動する） | 並進限定レーザーオドメトリ。EKF未接続・観測専用 | `eair_vehicle` | `[laser_odom]` | SUB `scan_target_filtered`, `imu/data_aligned`, `wheel_odom` / PUB `laser_odom`, `laser_odom/debug` |
 | `foxglove_bridge`（N-VIZ-1、既定 true で起動する。外部パッケージ） | Lichtblick 単一画面UIのWebSocket出口（:8765）。クライアントが購読したトピックのみ配信 | `foxglove_bridge` | — | SUB/PUB 全トピック（クライアント購読次第） |
 
 > カメラ系（`camera_perception.launch.py`: `v4l2_camera` / `RectifyNode` /
@@ -118,41 +118,41 @@ KICK 39件があり、**N23-5 のスリップ棄却も3件発火していた**�
 | `velocity_smoother` | 加減速制限。**最後にここが指令を握る** | `nav2_velocity_smoother` | `[velocity_smoother]` |
 | `amcl` | 既存マップでの自己位置推定 | `nav2_amcl` | `[amcl]` / PUB `amcl_pose` |
 | `async_slam_toolbox_node` | SLAM（地図生成・posegraph） | `slam_toolbox` | `slam_toolbox` |
-| `corridor_width_monitor_node` | 通路幅を推定し NARROW/WIDE プロファイルを注入 | `toyof_robot_navigation` | `[corridor_width]` |
-| `map_harden_node`（N24-54/55/57/59/60） | `/map` の狭所未知セルを占有化 or ソフトコスト化し `/map_hardened` を発行。costmap は `map_harden:=false` で `/map` に戻せる | `toyof_robot_navigation` | `[map_harden]` |
+| `corridor_width_monitor_node` | 通路幅を推定し NARROW/WIDE プロファイルを注入 | `eair_navigation` | `[corridor_width]` |
+| `map_harden_node`（N24-54/55/57/59/60） | `/map` の狭所未知セルを占有化 or ソフトコスト化し `/map_hardened` を発行。costmap は `map_harden:=false` で `/map` に戻せる | `eair_navigation` | `[map_harden]` |
 | `lifecycle_manager` | Nav2 ノード群の lifecycle 管理 | `nav2_lifecycle_manager` | `[lifecycle_manager]` |
 
 ### 第3層: AI頭脳層 — `ai_core_managers.launch.py` → 起動元のログ
 
 | ノード | 担当機能 | パッケージ | 代表ログタグ | 主要トピック |
 |---|---|---|---|---|
-| `ai_mode_manager_node` | AIモードの排他ローテーション・地図確立ゲート・メモリ予算ゲート・命令のsingle-flight受付（T-55） | `toyof_robot_ai_control` | `[ai_mode_manager]` `[lifecycle]` `[warmup]` | SUB `state_manager/command` / SRV `mode/request`, `mode/stop` / PUB `status/lifecycle`, `status/activity` |
-| `localization_session_manager_node` | 地図確立（タグ前スキャン→既存マップ or SLAM）の一元管理 | `toyof_robot_ai_control` | `[localization_session]` | PUB `localization_session/status` |
-| `follow_goal_generator_node` | **追従ゴール生成とロスト時リカバリ（Tier1/Tier2）・安全ゲート群** | `toyof_robot_ai_control` | `[SAFETY]` `[FOLLOW]` `[RECOVERY]` `[STOP]` `[TRAIL]` `[CAPTURE]` | SUB `amcl_pose`, `cmd_vel_guard/blocked`, `wheel_odom/slip`, `scan_body_filtered` / PUB `cmd_vel`, `follow/person_*` |
-| `object_tracking_info_node` | 検出のトラッキング（IoU）とターゲット選択 | `toyof_robot_ai_control` | `[T-29-6]` `Target` `LOST` | SUB `detections_output`, `target_id` / PUB `object_tracking/info` |
-| `mapping_node` (`mapping_lifecycle_node`) | SLAM 探索（GVD/Frontier）・地図保存・タグ登録の起動・自己位置ジャンプ検知（N24-83）・完了時tag正対ハンドオフ（N24-79） | `toyof_robot_navigation` | `[mapping]`（`SLAM自己位置ジャンプを検知`等） `[explore]` `[explore_debug]` | SUB `/map`, `cmd_vel_guard/blocked`, `odometry/filtered` / PUB `cmd_vel`, `exploration/*` |
-| `yolo_follow_node` | 人追従モードの LifecycleNode（Nav2・YOLO パイプラインを起動） | `toyof_robot_ai_control` | `[yolo_follow]` | — |
-| `yoloworld_node` | 物体探索モードの LifecycleNode | `toyof_robot_ai_control` | `[yoloworld]` | — |
-| （yoloworld worker） | YOLO-World 推論・色検証（別プロセス） | `toyof_robot_ai_control` | `[worker]` `[calibration]` | — |
-| `llm_agent_node` | LLM（llama-server 管理・意図解釈） | `toyof_robot_ai_control` | `[llm_agent]` `[llama]` `[LLM]` | — |
-| `speech_io_node` | 音声 STT/TTS | `toyof_robot_ai_speech` | `[STT]` `[TTS]` | SUB `speech/speak_command` / PUB `speech/user_text` |
-| `turret_tracker_node` | タレット（パン/チルト）PID 追従・サーチスイープ | `toyof_robot_vehicle` | `[T-22-11]` | SUB `object_tracking/info`, `follow/person_estimate` / PUB `pico/servo_target` |
-| `camera_snapshot_service_node` | カメラ静止画取得サービス | `toyof_robot_ai_control` | `[camera_snapshot]` | — |
+| `ai_mode_manager_node` | AIモードの排他ローテーション・地図確立ゲート・メモリ予算ゲート・命令のsingle-flight受付（T-55） | `eair_ai_control` | `[ai_mode_manager]` `[lifecycle]` `[warmup]` | SUB `state_manager/command` / SRV `mode/request`, `mode/stop` / PUB `status/lifecycle`, `status/activity` |
+| `localization_session_manager_node` | 地図確立（タグ前スキャン→既存マップ or SLAM）の一元管理 | `eair_ai_control` | `[localization_session]` | PUB `localization_session/status` |
+| `follow_goal_generator_node` | **追従ゴール生成とロスト時リカバリ（Tier1/Tier2）・安全ゲート群** | `eair_ai_control` | `[SAFETY]` `[FOLLOW]` `[RECOVERY]` `[STOP]` `[TRAIL]` `[CAPTURE]` | SUB `amcl_pose`, `cmd_vel_guard/blocked`, `wheel_odom/slip`, `scan_body_filtered` / PUB `cmd_vel`, `follow/person_*` |
+| `object_tracking_info_node` | 検出のトラッキング（IoU）とターゲット選択 | `eair_ai_control` | `[T-29-6]` `Target` `LOST` | SUB `detections_output`, `target_id` / PUB `object_tracking/info` |
+| `mapping_node` (`mapping_lifecycle_node`) | SLAM 探索（GVD/Frontier）・地図保存・タグ登録の起動・自己位置ジャンプ検知（N24-83）・完了時tag正対ハンドオフ（N24-79） | `eair_navigation` | `[mapping]`（`SLAM自己位置ジャンプを検知`等） `[explore]` `[explore_debug]` | SUB `/map`, `cmd_vel_guard/blocked`, `odometry/filtered` / PUB `cmd_vel`, `exploration/*` |
+| `yolo_follow_node` | 人追従モードの LifecycleNode（Nav2・YOLO パイプラインを起動） | `eair_ai_control` | `[yolo_follow]` | — |
+| `yoloworld_node` | 物体探索モードの LifecycleNode | `eair_ai_control` | `[yoloworld]` | — |
+| （yoloworld worker） | YOLO-World 推論・色検証（別プロセス） | `eair_ai_control` | `[worker]` `[calibration]` | — |
+| `llm_agent_node` | LLM（llama-server 管理・意図解釈） | `eair_ai_control` | `[llm_agent]` `[llama]` `[LLM]` | — |
+| `speech_io_node` | 音声 STT/TTS | `eair_ai_speech` | `[STT]` `[TTS]` | SUB `speech/speak_command` / PUB `speech/user_text` |
+| `turret_tracker_node` | タレット（パン/チルト）PID 追従・サーチスイープ | `eair_vehicle` | `[T-22-11]` | SUB `object_tracking/info`, `follow/person_estimate` / PUB `pico/servo_target` |
+| `camera_snapshot_service_node` | カメラ静止画取得サービス | `eair_ai_control` | `[camera_snapshot]` | — |
 
 ### タグ／自己位置（AprilTag 系）
 
 | ノード | 担当機能 | パッケージ | 代表ログタグ | 出力先 |
 |---|---|---|---|---|
-| `tag_localization_manager_node` | タグ前スキャン旋回・AMCL `initialpose` 投入 | `toyof_robot_localization` | `[localization]` | `tag_localization.log` |
-| `tag_map_recorder_node` | タグ座標をステージングへ記録（T-AT-6-29） | `toyof_robot_localization` | `[tag_recorder]` | `tag_registration.log`（N-OBS-5） |
+| `tag_localization_manager_node` | タグ前スキャン旋回・AMCL `initialpose` 投入 | `eair_localization` | `[localization]` | `tag_localization.log` |
+| `tag_map_recorder_node` | タグ座標をステージングへ記録（T-AT-6-29） | `eair_localization` | `[tag_recorder]` | `tag_registration.log`（N-OBS-5） |
 | `apriltag_node` | AprilTag 検出（Isaac ROS） | `isaac_ros_apriltag` | — | `tag_registration.log`（N-OBS-5） |
-| `apriltag_servo_node` | タグ追尾サーボ | `toyof_robot_localization` | `[apriltag_servo]` | 起動元による |
+| `apriltag_servo_node` | タグ追尾サーボ | `eair_localization` | `[apriltag_servo]` | 起動元による |
 
 ### 別マシン（x86/WSL2、Isaac ROS非依存）: 死角補完サブエージェント
 
 | ノード | 担当機能 | パッケージ | 代表ログタグ | 出力先 |
 |---|---|---|---|---|
-| `subagent_vision_node` | 固定PCカメラでの死角補完（F-3-1）。YOLO-World検出→map座標変換→`/fleet/object_found` | `toyof_robot_subagent_vision` | `[subagent_vision]` | Jetson側の3層とは別マシンで動くため `~/.ros/log/latest/` のみ（`hw_bringup.log`等には合流しない） |
+| `subagent_vision_node` | 固定PCカメラでの死角補完（F-3-1）。YOLO-World検出→map座標変換→`/fleet/object_found` | `eair_subagent_vision` | `[subagent_vision]` | Jetson側の3層とは別マシンで動くため `~/.ros/log/latest/` のみ（`hw_bringup.log`等には合流しない） |
 
 詳細 → `todo/multi_agent_fleet.md`。
 

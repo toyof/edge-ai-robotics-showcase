@@ -114,7 +114,7 @@
 
 | Metric | Value | 備考 |
 |---|---|---|
-| カスタムROS2パッケージ数 | 12 | `src/toyof_robot_*` |
+| カスタムROS2パッケージ数 | 12 | `src/eair_*` |
 | ROS2 非依存の純ロジックモジュール | 113 | `src/` 配下の `*_logic.py`（テストを除く。`local/` を含めると 124）。実機・コンテナなしで `pytest` 可能（→ [Show Me the Code](#show-me-the-code)） |
 | 自動テスト | 約5,400 件 / 187 ファイル | CI と同じ 8 パッケージを `pytest` で収集（パラメータ展開後）。上記の純ロジック中心。lint 自動テスト（flake8 / pep257 / copyright、30ファイル）は除く。ROS2 の無い環境では 25 件が skip |
 | CI | GitHub Actions | 上記 pytest ＋ flake8 / pep257（docstring 規約）を push ごとに実行 |
@@ -345,7 +345,7 @@ Qwen2.5 1.5B（日本語プロンプト）では「物体検索開始」が `sta
 例として、上の[最終安全ゲート](#発生源を問わない最終安全ゲート)で触れた
 「壁にどこまで近づいてよいか」の導出関数と、その不変条件を守るテストを挙げます。
 
-**① 純ロジック** — `src/toyof_robot_navigation/toyof_robot_navigation/clearance_logic.py`
+**① 純ロジック** — `src/eair_navigation/eair_navigation/clearance_logic.py`
 
 ```python
 def derive_clearance(master_m: float, delta_m: float,
@@ -371,7 +371,7 @@ def derive_clearance(master_m: float, delta_m: float,
     return max(0.0, float(master_m) + float(delta_m) - float(origin_offset_m))
 ```
 
-**② その不変条件を機械的に固定するテスト** — `src/toyof_robot_navigation/test/test_clearance_ladder.py`
+**② その不変条件を機械的に固定するテスト** — `src/eair_navigation/test/test_clearance_ladder.py`
 
 ```python
 def test_recovery_layer_is_not_stricter_than_guard(geo):

@@ -219,7 +219,7 @@ intensity を一切参照していないことも確認した — つまり強�
 
 ### 実装
 
-`scan_filter_logic.py`（ROS2 非依存の純ロジック、`toyof_robot_vehicle`）に
+`scan_filter_logic.py`（ROS2 非依存の純ロジック、`eair_vehicle`）に
 2関数を実装し、`scan_filter_node.py` から box filter 直後・GUARD/SLAM 双方の
 分岐点より前で適用する。
 
@@ -271,7 +271,7 @@ clearing が「その方向は range_max まで自由空間」と誤読し、実
 | 距離ベース制限（検証1）との比較 | 遠距離ほど発散するビームへの対処のみ、閾値をどこに置いても副作用（歯抜け／別ゴースト検出） | 距離に依らず直接判定でき、副作用なし |
 | 正当な弱反射（強度7程度の壁コーナー等）の保持 | — | 保持（閾値8.0は7を超える） |
 | 回帰テスト | — | `apply_range_limit()` 4件 + `apply_intensity_filter()` 4件、計8件追加 |
-| `colcon test`（`toyof_robot_vehicle`） | — | 255 tests / 0 errors / 0 failures / 1 skipped |
+| `colcon test`（`eair_vehicle`） | — | 255 tests / 0 errors / 0 failures / 1 skipped |
 
 ### 恒久化
 
@@ -358,4 +358,4 @@ intensity は桁違いに弱い（2〜3）が、下流のどのコンシュー�
 | `todo/navigation.md` Issue-5 | 類似の障害物誤検出事象（廊下の段差の物理的な高さ問題、原因は本件と異なる） |
 | [`tof_blocking_analysis.md`](tof_blocking_analysis.md) | 類似のセンサー起因障害の分析（ToF I2Cブロッキング） |
 | `todo/logs/navigation.md` N24-61 | 本件の詳細な実機検証ログ（時系列の生ログ含む） |
-| `src/toyof_robot_vehicle/toyof_robot_vehicle/scan_filter_logic.py` | 実装（`apply_intensity_filter()` / `apply_range_limit()`） |
+| `src/eair_vehicle/eair_vehicle/scan_filter_logic.py` | 実装（`apply_intensity_filter()` / `apply_range_limit()`） |

@@ -10,18 +10,18 @@
 
 | Package | Type | Role |
 |---|---|---|
-| `toyof_robot_interfaces` | ament_cmake | カスタムメッセージ定義（ObjectTrackingInfo・ObjectFound・FleetSearchRequest/Status 等） |
-| `toyof_robot_bringup` | ament_cmake | launch ファイル・config・URDF の一元管理 |
-| `toyof_robot_vehicle` | ament_python | 車両HW制御（Pico W通信・オドメトリ・サーボ・IMU） |
-| `toyof_robot_sensor` | ament_python | ICM-20948 IMUドライバ |
-| `toyof_robot_ai_vision` | ament_cmake (C++/Python) | 視覚AIパイプライン（Depth推定・点群生成 C++コンポーネント + 可視化Python） |
-| `toyof_robot_navigation` | ament_python | SLAM・自律探索（フロンティア/GVD探索ロジック） |
-| `toyof_robot_localization` | ament_python | AprilTag 自己位置推定 |
-| `toyof_robot_ai_control` | ament_python | 統合制御（追従対象選択・Nav2ゴール生成・LLMエージェント・状態管理） |
-| `toyof_robot_ai_speech` | ament_python | 音声AI（STT/TTS） — `speech_io_node` |
-| `toyof_robot_observability` | ament_python | 可観測性（OTel Counter/Gauge） — `work_event_node` / `metrics_node` |
-| `toyof_robot_subagent_vision` | ament_python | F-3-1: 固定PCカメラでロボットの死角を補うマルチエージェント物体発見ノード（Isaac ROS非依存、x86/WSL2で動作）。F-4: オンデマンド検索要求への参加可否判定（`on_demand_policy_logic.py`、設計確定・ノード結線は未着手） |
-| `toyof_robot_cloud` | ament_python | AZ-1: Azure 運用画面との橋渡し — `cloud_bridge_node`（ロボからは発信のみ。命令は Storage Queue を取りに行き、ES256署名・期限30秒・許可リストを検証してから `mode/request` 等へ流す） |
+| `eair_interfaces` | ament_cmake | カスタムメッセージ定義（ObjectTrackingInfo・ObjectFound・FleetSearchRequest/Status 等） |
+| `eair_bringup` | ament_cmake | launch ファイル・config・URDF の一元管理 |
+| `eair_vehicle` | ament_python | 車両HW制御（Pico W通信・オドメトリ・サーボ・IMU） |
+| `eair_sensor` | ament_python | ICM-20948 IMUドライバ |
+| `eair_ai_vision` | ament_cmake (C++/Python) | 視覚AIパイプライン（Depth推定・点群生成 C++コンポーネント + 可視化Python） |
+| `eair_navigation` | ament_python | SLAM・自律探索（フロンティア/GVD探索ロジック） |
+| `eair_localization` | ament_python | AprilTag 自己位置推定 |
+| `eair_ai_control` | ament_python | 統合制御（追従対象選択・Nav2ゴール生成・LLMエージェント・状態管理） |
+| `eair_ai_speech` | ament_python | 音声AI（STT/TTS） — `speech_io_node` |
+| `eair_observability` | ament_python | 可観測性（OTel Counter/Gauge） — `work_event_node` / `metrics_node` |
+| `eair_subagent_vision` | ament_python | F-3-1: 固定PCカメラでロボットの死角を補うマルチエージェント物体発見ノード（Isaac ROS非依存、x86/WSL2で動作）。F-4: オンデマンド検索要求への参加可否判定（`on_demand_policy_logic.py`、設計確定・ノード結線は未着手） |
+| `eair_cloud` | ament_python | AZ-1: Azure 運用画面との橋渡し — `cloud_bridge_node`（ロボからは発信のみ。命令は Storage Queue を取りに行き、ES256署名・期限30秒・許可リストを検証してから `mode/request` 等へ流す） |
 
 ---
 
@@ -29,13 +29,13 @@
 
 ```
 src/
-├── toyof_robot_interfaces/     # カスタムメッセージ定義（ament_cmake）
+├── eair_interfaces/     # カスタムメッセージ定義（ament_cmake）
 │   └── msg/ObjectTrackingInfo.msg, ObjectFound.msg（agent_id・request_id付き、F-4）,
 │       FleetSearchRequest.msg, FleetSearchStatus.msg（F-4）,
 │       LocalizationSessionStatus.msg, LogEvent.msg, MetricEvent.msg, InferenceLatency.msg
 │       srv/SwitchMode.srv（モード切替命令の受付、T-55）
 │
-├── toyof_robot_bringup/        # 起動・設定一元管理（ament_cmake）
+├── eair_bringup/        # 起動・設定一元管理（ament_cmake）
 │   ├── config/                 # 全パラメータ yaml
 │   │   ├── follow_v0.yaml, nav2_params*.yaml, ekf.yaml
 │   │   ├── wheel_odom.yaml, pico_bridge_node.yaml, scan_filter.yaml
@@ -56,8 +56,8 @@ src/
 │   │   └── ... (nav2_params*, ekf, wheel_odom, etc.)
 │   └── urdf/robot.urdf
 │
-├── toyof_robot_vehicle/        # 車両ハードウェア制御（ament_python）
-│   └── toyof_robot_vehicle/
+├── eair_vehicle/        # 車両ハードウェア制御（ament_python）
+│   └── eair_vehicle/
 │       ├── pico_bridge_node.py       # Jetson↔Pico W シリアルブリッジ・cmd_velゲート(GUARD)
 │       ├── cmd_vel_guard_logic.py    # GUARD判定ロジック（コリドー方式、ROS2非依存・pytest対象）
 │       ├── wheel_odom_node.py        # エンコーダ→ホイールオドメトリ（vxのみ、N21-3）
@@ -72,22 +72,22 @@ src/
 │       ├── scan_filter_node.py       # LiDARフィルタ（車体除外 + 追従対象除外）
 │       └── scan_filter_logic.py      # フィルタロジック（ROS2非依存・pytest対象）
 │
-├── toyof_robot_sensor/            # ICM-20948 IMUドライバ（ament_python）
-│   └── toyof_robot_sensor/imu.py
+├── eair_sensor/            # ICM-20948 IMUドライバ（ament_python）
+│   └── eair_sensor/imu.py
 │
-├── toyof_robot_ai_vision/      # 視覚AI（ament_cmake: C++ + Python）
+├── eair_ai_vision/      # 視覚AI（ament_cmake: C++ + Python）
 │   ├── src/
 │   │   ├── ai_spatial_estimator.cpp       # Depth Anything→空間座標 (ComposableNode)
 │   │   └── tensor_to_depth_image_node.cpp # テンソル→深度画像+点群 (ComposableNode)
-│   └── toyof_robot_ai_vision/
+│   └── eair_ai_vision/
 │       ├── bbox_visualizer_node.py        # 検出可視化（デバッグ用）
 │       ├── ops_camera_mux_node.py         # 運用画面カメラの出口 ops/camera/compressed（mode で中身切替、N-VIZ-24b）
 │       ├── ops_camera_mux_logic.py        # 上記の切替判断（純ロジック）
 │       ├── yolo_cpu_detector_node.py      # CPU YOLO（カメラあり確認用）
 │       └── detection_stub_node.py         # 検出スタブ（ハードウェアなし確認用）
 │
-├── toyof_robot_navigation/     # SLAM・自律探索（ament_python）
-│   └── toyof_robot_navigation/
+├── eair_navigation/     # SLAM・自律探索（ament_python）
+│   └── eair_navigation/
 │       ├── mapping_lifecycle_node.py          # SLAM + フロンティア探索自律地図作成（Step 5）
 │       ├── frontier_explorer_logic.py         # フロンティア探索ロジック（ROS2非依存）
 │       ├── gate_explorer_logic.py              # GVD 探索ロジック（ROS2非依存）
@@ -107,16 +107,16 @@ src/
 │       ├── room_map_save_logic.py              # room地図の保存・品質ゲート（N24-19）
 │       └── exit_save_logic.py                  # 終了シグナル受信時の保存待ち（N24-100c）
 │
-├── toyof_robot_localization/   # AprilTag 自己位置推定（ament_python）
-│   └── toyof_robot_localization/
+├── eair_localization/   # AprilTag 自己位置推定（ament_python）
+│   └── eair_localization/
 │       ├── tag_localization_manager_node.py   # AprilTag 自己位置推定マネージャー
 │       ├── tag_localization_logic.py          # AprilTag ローカライゼーションロジック（ROS2非依存）
 │       ├── tag_map_recorder_node.py           # AprilTag マップ記録ノード
 │       ├── apriltag_servo_node.py             # タグ追尾のための砲塔サーボ制御
 │       └── apriltag_servo_logic.py            # 砲塔サーボ制御ロジック（ROS2非依存）
 │
-├── toyof_robot_ai_control/     # 統合制御・LLM・AI モード管理（ament_python）
-│   └── toyof_robot_ai_control/
+├── eair_ai_control/     # 統合制御・LLM・AI モード管理（ament_python）
+│   └── eair_ai_control/
 │       ├── object_tracking_info_node.py       # YOLO検出→追従対象選択・制御誤差算出
 │       ├── follow_goal_generator_node.py      # Nav2ゴール生成・追従（下の follow_* 部品を組み立てる、RF-7）
 │       ├── follow_tier2_search.py             # 　部品: Tier2 探索（エンジン選択・送信・GATE_TRAVERSAL・突入ノッジ）
@@ -143,13 +143,13 @@ src/
 │       ├── localization_session_manager_node.py # Nav2/AMCL地図確立の一元管理（常駐Lifecycle、排他制御対象外）
 │       └── dummy_lifecycle_node.py            # テスト用ダミー Lifecycle ノード（Step 1）
 │
-├── toyof_robot_ai_speech/      # 音声AI（ament_python）
-│   └── toyof_robot_ai_speech/
+├── eair_ai_speech/      # 音声AI（ament_python）
+│   └── eair_ai_speech/
 │       ├── speech_io_node.py             # STT/TTS（耳・口）
 │       └── audio_recorder.py, stt_engine.py, tts_engine.py
 │
-├── toyof_robot_observability/  # 可観測性（ament_python）
-│   └── toyof_robot_observability/
+├── eair_observability/  # 可観測性（ament_python）
+│   └── eair_observability/
 │       ├── work_event_node.py       # 軸1: 仕事量・トリガーイベント収集（OTel Counter）
 │       ├── metrics_node.py          # 軸2: OS / ROS 2 負荷メトリクス収集（vmstat・tegrastats）
 │       ├── critical_alert_node.py   # RobotLog.error()のLINE即時通知（N-OBS-7）
@@ -160,14 +160,14 @@ src/
 │       ├── conversation_log_node.py # 会話ログを Log パネル用トピックへ中継（N-VIZ-26a）
 │       └── wheel_trust_trail_node.py # wheel_trust を走行軌跡の色として 3D パネルへ（N-VIZ-30）
 │
-├── toyof_robot_subagent_vision/  # F-3-1: 固定PCカメラの死角補完（ament_python、Isaac ROS非依存）
-│   └── toyof_robot_subagent_vision/
+├── eair_subagent_vision/  # F-3-1: 固定PCカメラの死角補完（ament_python、Isaac ROS非依存）
+│   └── eair_subagent_vision/
 │       ├── subagent_vision_node.py    # YOLO-World(CPU) → AprilTag較正の床面ホモグラフィでmap(x,y)投影 → /fleet/object_found
 │       ├── subagent_vision_logic.py   # 較正・投影ロジック（ROS2非依存）
 │       └── on_demand_policy_logic.py  # F-4: 検索要求への参加可否・モデル寿命判定ロジック（ROS2非依存、ノード結線は未着手）
 │
-├── toyof_robot_cloud/          # AZ-1: Azure 運用画面との橋渡し（ament_python、hardware_bringup が自動起動）
-│   └── toyof_robot_cloud/
+├── eair_cloud/          # AZ-1: Azure 運用画面との橋渡し（ament_python、hardware_bringup が自動起動）
+│   └── eair_cloud/
 │       ├── cloud_bridge_node.py   # キュー取得・署名検証・状態/映像/地図の送信
 │       ├── command_spec.py        # 許可リストの正本（標準ライブラリのみ。ops-web の app/ へ複製、RF-5c）
 │       ├── command_logic.py       # 命令の検証（署名・期限・重複。許可リストは command_spec）
@@ -239,8 +239,8 @@ Gazebo シミュレーション・pytest・スタブノード起動をこれ一�
 cd /workspaces/isaac_ros-dev
 source /opt/ros/humble/setup.bash
 colcon build --symlink-install --cmake-args -DBUILD_TESTING=OFF \
-  --packages-select toyof_robot_interfaces toyof_robot_sensor toyof_robot_vehicle \
-    toyof_robot_ai_vision toyof_robot_ai_control toyof_robot_ai_speech toyof_robot_bringup
+  --packages-select eair_interfaces eair_sensor eair_vehicle \
+    eair_ai_vision eair_ai_control eair_ai_speech eair_bringup
 ```
 
 **確認:** `Summary: N packages finished` と表示され ERROR がないこと。
@@ -254,7 +254,7 @@ ROS2 Lifecycle ノードの排他制御ロジックをダミーノードで検�
 ```bash
 # ターミナル1: 起動
 source install/setup.bash
-ros2 launch toyof_robot_bringup state_transition_test.launch.py
+ros2 launch eair_bringup state_transition_test.launch.py
 
 # ターミナル2: A → B と切り替え
 ros2 topic pub --once /state_manager/command std_msgs/String "{data: 'activate:dummy_a'}"
@@ -277,7 +277,7 @@ LLM コマンド判定・TTS 発話・状態遷移のエンドツーエンド確
 ```bash
 # ターミナル1: システム起動（LLM が自動 activate）
 source install/setup.bash
-ros2 launch toyof_robot_bringup ai_core_managers.launch.py
+ros2 launch eair_bringup ai_core_managers.launch.py
 
 # ターミナル2: テキストを直接注入
 # 人追従（キーワード: 人追従）
@@ -315,7 +315,7 @@ ros2 run v4l2_camera v4l2_camera_node \
   --ros-args -p image_size:="[640,480]" -p frame_rate:=10
 
 # ターミナル2: スナップショットサービス
-ros2 run toyof_robot_ai_control camera_snapshot_service_node
+ros2 run eair_ai_control camera_snapshot_service_node
 
 # ターミナル3: テスト
 ros2 service call /snapshot/camera/take std_srvs/srv/Trigger '{}'
@@ -395,7 +395,7 @@ ros2 topic echo /cmd_vel               # 速度指令
 ```bash
 # ターミナル1: 第3層（mapping_node も登録される）
 source install/setup.bash
-ros2 launch toyof_robot_bringup ai_core_managers.launch.py
+ros2 launch eair_bringup ai_core_managers.launch.py
 
 # ターミナル2: フロンティア探索開始
 ros2 topic pub --once /state_manager/command std_msgs/String "{data: 'activate:mapping'}"
