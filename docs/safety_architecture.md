@@ -197,6 +197,17 @@ GUARD（§3.1）は「前進だけを直線コリドーで見る」最終安全�
   `VC:FAULT_*` をラッチしている間、`pico_bridge_node` が GUARD・stuck の後で**前進のみ**0 にする（旋回・後退は通す）。
   解除は `VC_RESET`、または両輪の |rps| が `wheel_fault_block_rps_min` 以上の状態が `release_sec` 続いたとき
   （`wheel_fault_block_logic.py`）。Pico 未書き込み（`VC:NA`）では効かない。ロールバックは `wheel_fault_forward_block_enabled: false`、実機確認は W-9-5b-c。
+- **N24-99d-f7 GUARD に止められる前に・止められた後の追加（2026-12-16〜18、実機未検証が中心）**:
+  - 前進中、GUARD 用スキャンで通路内・前端から 1.2m 以内に 0.6 秒で 3 回見えたマスを先に焼く
+    （`guard_evidence_early_enabled`、ロールバック false）。
+  - GUARD に止められて焼いた点だけを空き側へ 0.10m 太らせて地図へ書く（`guard_evidence_pad_m`、0 で無効。
+    向こう 0.60m 以内に占有があれば太らせず狭い道を塞がない。前進中の先読みで焼いた点は太らせない）。
+  - ESCAPE は、停止線の内側に物があるとき旋回より先に後退する（`guard_escape_back_first`）。斜め前の物が
+    GUARD の箱の角が描く円（約 0.34m）に入っているときも後退を選ぶ（`guard_escape_back_first_sweep`）。
+    後退の進みは出発時の向きで見た後ろへの量で測る。
+  - 追従中に同じ場所（0.3m 以内）で 60 秒以内に 3 回止められたら、追従ゴールを送らずその場で待つ
+    （人が 0.8m 動くか 20 秒で再開、`guard_spot_hold_enabled: false` で従来）。
+  - 人の除外はロボット近く・人より手前の物を残す（暗い物・人のすぐ前のゴミ箱を人として消さない）。
 
 詳細 → CLAUDE.md §6.7、`docs/design_notes.md` W-8-4b / W-8-4e / N24-99d-e、`docs/physical_ai_roadmap.md` §7.1。
 
