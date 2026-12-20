@@ -968,6 +968,10 @@ recovery_mode:=off の場合（変更なし）:
 | `recovery_heading_min_consistency` | 0.45（T-47で0.6導入・T-51で暫定緩和） | Tier1 予測方向の信用しきい値（mean resultant length R、0〜1）。breadcrumb の向きがこれ未満なら「方向不明」として外挿せず最終目撃点をゴールにする。距離ではなく向きの一貫性で判断するのは、人が往復すると正味変位は大きいまま向きだけ逆転しうるため（2026-09-18実機でTier1が真逆へ2回走り障害物へ突っ込んだ事故を受けて導入）。診断ログ `[RECOVERY/Tier1] heading gate: ...` で R値を確認できる（判定には不使用）。ロールバックは `0.0` |
 | `recovery_heading_min_segments` | 3（T-47） | 上記R値算出に必要な最小breadcrumbセグメント数 |
 | `tier1_goal_clamp_enabled` | `true`（T-48） | Tier1予測ゴールを送信前に地図で到達可能性を検査し、占有・未知なら予測線分上を最終目撃点へ後退させる（`clamp_goal_to_free()`）。**既存地図（`map_mode='existing'`）限定、SLAM中・地図無しはno-op**（未知セルは人が実際に歩いた場所のため弾かない）。Nav2は占有セル上のゴールを拒まず突っ込む（2026-09-18実機、最後にGUARDが物理的に止めた）ことを受けて導入 |
+| `follow_goal_pull_into_map` | `true`（N24-99d-f7-l/v/w） | 追従ゴールのマスが占有・未知（部屋の外）なら、まず周り `follow_goal_snap_radius_m` 0.3m 以内の空き（車体が収まる所）へ寄せ（`snap_goal_to_nearby_free()`）、無ければロボットからの視線上でゴール側から最初の空き点へ引き戻す（`pull_goal_toward_robot()`）。`false` で従来、snap のロールバックは半径 0.0。実機未確認 |
+| `follow_goal_relocate` | `true`（N24-99d-f7-b/c） | ゴールが障害物（停止線＋余裕以内の LETHAL）に重なるとき、人からの距離を保ったまま人の周りを 15° 刻み・最大 120° で回して空きへ移す。移し先は人が 0.6m 動く・移し先 0.35m 以内に着く・移し先が障害物に乗るまで保つ。ロールバック `follow_goal_relocate: false` |
+| `follow_goal_near_m` | 1.5（N24-99d-f7-b） | これより遠い間は方向が 15° 変わるか距離が一定比率変わったときだけゴールを差し替える 2 段ルール（最短 4 秒）。走行中の差し替えは最短 `follow_goal_min_interval_sec` 2.0 秒。0 で無効 |
+| `follow_goal_max_dist_m` | 負値＝`lookahead_distance`（N24-99d-f7-o） | 軌跡なぞりのゴールにも最大追従距離をかける（遠い人の単眼推定のずれ対策）。0 で従来 |
 
 いずれの `map_mode` でも、Tier2 探索エンジン生成時に `FollowRecoveryLogic.search_anchor()`
 （Tier1突入時の予測ゴール＝人が向かった先）を `room_bias_x/y` / `patrol_bias_x/y` として渡し、
