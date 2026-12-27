@@ -10,6 +10,43 @@
 > （`ACCEPTED`/`BUSY`等）を確認したい場合はサービス `mode/request`（`eair_interfaces/srv/SwitchMode`）
 > を使う（→ `docs/robot_architecture.md` §該当節、CLAUDE.md §6.6 T-55）。
 
+## モードと段階の名前（2026-12-26 改名）
+
+画面・記録・声に出る名前は「すること」で付ける。命令は新名・旧名のどちらも受け付ける。本文に残る旧名は、この表で読み替える。
+
+| すること | 状態に出る名前 | 命令 | 旧名 |
+|---|---|---|---|
+| 待機（会話はいつでもできる） | `STANDBY` | `activate:standby` | LLM（`llm`） |
+| 見えている相手を追い続ける | `FOLLOW` | `activate:follow` | YOLO（`yolo`） |
+| 部屋を回って物を探す | `FIND` | `activate:find:cup` | YOLOWORLD（`yoloworld`） |
+| 地図を作る | `MAP` | `activate:map` | MAPPING（`mapping`） |
+
+追従と物探しで相手が見えないときの段階:
+
+| すること | 名前 | 旧名 |
+|---|---|---|
+| その場で見回す | `LOOK` | 同じ |
+| 最後に見えた所や、進んだと思う方へ追う | `CHASE` | Tier1 |
+| 部屋を見て回る（地図作りの基本の動きも同じ名前） | `EXPLORE` | Tier2、SEARCH（2026-12-26 だけ）、地図作りでは EXPLORING |
+
+設定名とファイル名（`tier1_*`・`tier2_*`）は旧名のまま。過去の記録は、集計のときに新名へ読み替える（`activity_vocabulary.py` の `modern()`）。
+
+## 現在の既定の構成（2026-12-26〜27）
+
+本文の各節には、切り替えのたびにモデルを入れ替える構成や、専用のモデルを使う構成の説明が残っている。
+それらは下の「戻し方」を使ったとき、またはモデルのファイルが無いときの動きになる。戻し方は `.env` の 1 行。
+
+| 項目 | 既定 | 戻し方 |
+|---|---|---|
+| 起動直後 | 待機に入り、会話と追従の部品を載せ終えておく（走行の許可は出さない。地図の確立は最初の追従・物探しで行う） | `PRELOAD_ON_STARTUP=false` |
+| モード切り替え | 会話と追従は下ろさず、activate / deactivate だけ。空きメモリが足りないとき・人以外を追うとき・地図作りは入れ替える | `KEEP_MODELS_LOADED=false` |
+| 聞き取り・LLM・声 | 1 つのプログラム `voice_one`（起動できなければ従来の 3 つ） | `VOICE_ENGINE=classic` |
+| 追従する人の見分け | 統合モデルと見た目の指紋で同じ人を追う | `PERSON_LOCK=false` |
+| 人までの距離 | 統合モデル（Depth Anything V2 は動かさない。人以外を追うときは Depth） | `DISTANCE_SOURCE=depth` |
+| 物探し | 追従と同じ部品・同じ統合モデル（見つける所は実機未確認） | `FIND_ENGINE=yoloworld` |
+
+戻し方の一覧と測定値 → 開発リポジトリの `docs/rules/design_index.md`（非公開）。
+
 ---
 
 ## mapping モード — SLAM + フロンティア探索による自律地図作成
@@ -1054,7 +1091,20 @@ GVD/Frontier が `is_complete()==True`（地図を探索し尽くした）を返
 
 ---
 
-## yoloworld モード — YOLO-World + Depth Anything V2 物体探索
+## yoloworld モード — 物探し
+
+**既定（PA-C-5x-c3、2026-12-26。PC と Jetson の部品試験まで、本体での走行は未確認）: 追従と同じ部品・同じ統合モデルで行う。** 専用のモデルは載せない。
+
+1. `ai_mode_manager` が、頼まれた英語を単語帳（`models/unified_words.txt`、141 語）の言葉へ直す（`my green cup` → `cup`・緑）。
+2. `yolo_follow_node` が動き出すとき、`vision/search_word`（モデルへ渡す言葉）と `follow/task`（`find:cup|green`）を出す。
+3. `object_tracking_info_node` は人の代わりにその物の枠を選ぶ（点数 0.2 以上、色も写真で確かめる）。首はゆっくり見回す。
+4. `follow_goal_generator_node` は見つけた所へ近づき、近くで 0.4 以上が続けて出たら「見つけました」と言って場所を覚える。出なければその場所を外して続きを探す。
+5. 途中で止めたら場所は残さない（残すと、止めた後にそこへ走り出す）。
+
+次のときは、下の専用の部品（載せ替えあり）で探す: 単語帳に無い言葉、統合モデルが無い、追従が地図なし（`recovery_mode:=off`）、`.env` の `FIND_ENGINE=yoloworld`。
+
+### 専用の部品で探す形（元の形） — YOLO-World + Depth Anything V2
+
 
 `yoloworld_lifecycle_node` は **サブプロセス管理のみ** を担う薄いシェルノード。
 PyTorch / CUDA リソースはすべて `yoloworld_worker_main.py`（同パッケージ）が保有する。

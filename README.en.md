@@ -88,8 +88,8 @@ not been captured on video yet.
 
 | Capability | How | Key Tech |
 |---|---|---|
-| Takes voice commands | 「ヘイロボ」*(Hey Robo)* → STT → LLM intent classification → mode switch | faster-whisper + Qwen2.5 1.5B |
-| Follows a specified object | YOLO detection → depth estimation → Nav2 goal generation (defaults to a person; switchable by voice to any COCO object, e.g. a bottle) | YOLOv8 + Depth Anything V2 + Nav2 |
+| Takes voice commands | 「ヘイロボ」*(Hey Robo)* → STT → LLM intent classification → mode switch | voice_one (whisper.cpp + Qwen2.5 1.5B on llama.cpp) |
+| Follows a specified object | Person detection, distance and re-identification → Nav2 goal generation (defaults to a person; switchable by voice to any COCO object, e.g. a bottle) | Unified model (position, distance, appearance) + Nav2; Depth Anything V2 for non-person targets |
 | Doesn't give up when it loses you | Predicts ahead from the tracked trail (Tier 1) → autonomous search (Tier 2) → re-acquire | Breadcrumb prediction + GVD / frontier exploration |
 | Avoids obstacles autonomously | LiDAR → costmap → path re-planning | SLAM Toolbox + Nav2 (Regulated Pure Pursuit) |
 | Searches for an object (🚧 in development) | Natural-language query → zero-shot detection → autonomous exploration | YOLO-World |
@@ -114,6 +114,8 @@ The core functions (detection, approach, following) have each been verified on t
 ## Key Numbers
 
 **Performance**
+
+The table below was measured with the earlier setup of separate models (before 2026-12-26). The current default is a unified vision model and `voice_one`.
 
 | Metric | Value | Condition |
 |---|---|---|
@@ -350,8 +352,17 @@ interference from Japanese.
 
 ## Show Me the Code
 
-> **The source itself is not public.** What is published is the design, plus
-> excerpts that show the design actually exists.
+> **Part of the source is public:** the [Pico W firmware](pico_firmware/), plus the pure logic
+> behind the safety gate, clearances and lost-person recovery, with their tests (`src/`).
+> The rest, including the ROS2 nodes, is not public. IDs such as `W-11R` and paths such as
+> `todo/...` in comments refer to internal design records.
+
+The published tests run without a robot or ROS2 (from the root of the showcase repository):
+
+```bash
+pip install pytest pyyaml
+PYTHONPATH=src/eair_navigation:src/eair_vehicle:src/eair_ai_control pytest src pico_firmware/test
+```
 
 The house rule is **to keep ROS2 communication and business logic in separate
 files**: `xxx_node.py` holds only pub/sub and lifecycle, while `xxx_logic.py` is
@@ -527,9 +538,9 @@ flowchart TB
         end
         subgraph AI["AI Inference — Isaac ROS NITROS (zero-copy)"]
             YOLO["YOLOv8 / YOLO-World"]
-            DEPTH["Depth Anything V2"]
+            DEPTH["Unified model (distance, appearance)"]
             LLM["Qwen2.5 1.5B (llama.cpp)"]
-            STT["faster-whisper STT / Open JTalk TTS"]
+            STT["voice_one (STT, LLM, TTS)"]
         end
         subgraph NAV["Navigation / Localization"]
             SLAM["SLAM Toolbox"]
@@ -582,7 +593,7 @@ flowchart TB
 | Layer | Component | Role |
 |---|---|---|
 | Perception | USB Camera + YDLIDAR + IMU + Encoder | Environment sensing |
-| AI Inference | YOLOv8 + Depth Anything V2 + Qwen2.5 | Detection, depth, language |
+| AI Inference | Unified model (YOLO-based) + Qwen2.5 | Detection, depth, language |
 | Localization | AprilTag + AMCL + localization_session_manager | Room memory, pose recovery, unified Nav2/AMCL lifecycle |
 | Control | Nav2 + Follow Goal Generator + LLM Agent | Path planning, following, decision-making |
 | Actuation | Pico W → Motor Driver / Servo | Physical drive |

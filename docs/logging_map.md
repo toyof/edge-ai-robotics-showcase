@@ -129,7 +129,7 @@ KICK 39件があり、**N23-5 のスリップ棄却も3件発火していた**�
 | `ai_mode_manager_node` | AIモードの排他ローテーション・地図確立ゲート・メモリ予算ゲート・命令のsingle-flight受付（T-55） | `eair_ai_control` | `[ai_mode_manager]` `[lifecycle]` `[warmup]` | SUB `state_manager/command` / SRV `mode/request`, `mode/stop` / PUB `status/lifecycle`, `status/activity` |
 | `localization_session_manager_node` | 地図確立（タグ前スキャン→既存マップ or SLAM）の一元管理 | `eair_ai_control` | `[localization_session]` | PUB `localization_session/status` |
 | `follow_goal_generator_node` | **追従ゴール生成とロスト時リカバリ（Tier1/Tier2）・安全ゲート群** | `eair_ai_control` | `[SAFETY]` `[FOLLOW]` `[RECOVERY]` `[STOP]` `[TRAIL]` `[CAPTURE]` | SUB `amcl_pose`, `cmd_vel_guard/blocked`, `wheel_odom/slip`, `scan_body_filtered` / PUB `cmd_vel`, `follow/person_*` |
-| `object_tracking_info_node` | 検出のトラッキング（IoU）とターゲット選択 | `eair_ai_control` | `[T-29-6]` `Target` `LOST` | SUB `detections_output`, `target_id` / PUB `object_tracking/info` |
+| `object_tracking_info_node` | 検出のトラッキング（IoU）とターゲット選択 | `eair_ai_control` | `[T-29-6]` `Target` `LOST` `[LOCK]` | SUB `detections_output`, `target_id` / PUB `object_tracking/info` |
 | `mapping_node` (`mapping_lifecycle_node`) | SLAM 探索（GVD/Frontier）・地図保存・タグ登録の起動・自己位置ジャンプ検知（N24-83）・完了時tag正対ハンドオフ（N24-79） | `eair_navigation` | `[mapping]`（`SLAM自己位置ジャンプを検知`等） `[explore]` `[explore_debug]` | SUB `/map`, `cmd_vel_guard/blocked`, `odometry/filtered` / PUB `cmd_vel`, `exploration/*` |
 | `yolo_follow_node` | 人追従モードの LifecycleNode（Nav2・YOLO パイプラインを起動） | `eair_ai_control` | `[yolo_follow]` | — |
 | `yoloworld_node` | 物体探索モードの LifecycleNode | `eair_ai_control` | `[yoloworld]` | — |

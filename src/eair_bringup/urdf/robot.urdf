@@ -1,0 +1,126 @@
+<?xml version="1.0"?>
+<robot name="robot">
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0.0 0.0 0.075" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.32 0.29 0.15"/>
+      </geometry>
+      <material name="gray">
+        <color rgba="0.5 0.5 0.5 0.8"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0 0.0 0.075" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.32 0.29 0.15"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="laser_frame">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.03" length="0.02"/>
+      </geometry>
+      <material name="black">
+        <color rgba="0.1 0.1 0.1 1.0"/>
+      </material>
+    </visual>
+  </link>
+
+  <joint name="laser_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser_frame"/>
+    <origin xyz="0.13 0.0 0.02" rpy="0 0 0"/>
+  </joint>
+
+  <link name="imu_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.03" length="0.02"/>
+      </geometry>
+      <material name="blue">
+        <color rgba="0.0 0.0 0.8 1.0"/>
+      </material>
+    </visual>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0.0 0.0 0.05" rpy="0 0 0"/>
+  </joint>
+
+  <link name="turret_base_link"/>
+  
+  <joint name="turret_base_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="turret_base_link"/>
+    <origin xyz="0.1 0.0 0.15" rpy="0 0 0"/>
+  </joint>
+
+  <joint name="turret_joint" type="continuous">
+    <parent link="turret_base_link"/>
+    <child link="turret_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/> </joint>
+
+  <link name="turret_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.04" length="0.04"/>
+      </geometry>
+      <material name="green">
+        <color rgba="0.0 0.8 0.0 1.0"/>
+      </material>
+    </visual>
+  </link>
+
+  <link name="camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.02 0.06 0.03"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+  </link>
+
+  <joint name="camera_joint" type="fixed">
+    <parent link="turret_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.03 0.0 0.04" rpy="0 0 0"/>
+  </joint>
+
+  <link name="camera_optical_link"/>
+
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_link"/>
+    <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <link name="tof_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.01 0.02 0.01"/>
+      </geometry>
+      <material name="red">
+        <color rgba="0.8 0.0 0.0 1.0"/>
+      </material>
+    </visual>
+  </link>
+
+  <joint name="tof_joint" type="fixed">
+    <parent link="turret_link"/>
+    <child link="tof_link"/>
+    <origin xyz="0.03 0.0 0.01" rpy="0 0 0"/>
+  </joint>
+
+</robot>

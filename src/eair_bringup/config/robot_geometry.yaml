@@ -1,0 +1,186 @@
+# robot_geometry.yaml — ロボット基盤諸元と「壁にどこまで近づいてよいか」のマスター値.
+#
+# 2026-08-14 新設（Issue-23 / N23-1）。
+#
+# ## なぜこのファイルがあるのか
+#
+# 「壁にどこまで近づいてよいか」を決める閾値は、以前は各ノードに散らばった独立の
+# パラメータで、しかも**原点が3種類混在**していた（footprint前端基準／LiDAR生レンジ
+# 基準／地図EDTの中心基準）。同じ「0.25」でも指す場所が違うため、階段が正しい順序に
+# 並んでいるかを人間が読んで確かめられなかった。
+#
+# 実際に事故が起きている: N15-11（2026-08-03）は `through_safe_stop_distance_m` を
+# 「GUARD の `cmd_vel_guard_stop_distance_m` と揃える」ため 0.25 に**数値をコピー**した。
+# その後 N13-8b（GUARD をコーン方式からコリドー方式へ）と N13-9c（しきい値再調整）で
+# GUARD 側だけが動き、**through_safe は当時の数値のまま取り残された**。結果、
+# 中心から 0.25〜0.38m の帯で「GUARD は前進を許すのに GATE_TRAVERSAL / ESCAPE が
+# 自ら諦める」という、N15-11 がまさに直したはずの不具合が静かに復活していた
+# （2026-08-14 のユーザー指摘で発覚。詳細 → todo/logs/navigation.md#n23-1-2026-08-14）。
+#
+# ## 設計
+#
+# **マスターは `robot_safety_clearance_m`（base_link 中心から正面障害物までの最小距離）。**
+# GUARD が実際にモーターを止める線＝物理的に衝突を防いでいる唯一の線なので、これを真実
+# として他は全てここからの**差分**で決める。各機能は自分の原点へ換算して使う:
+#
+#     自分の基準での閾値 = robot_safety_clearance_m + <機能の差分> - <自分の原点オフセット>
+#
+#   原点オフセット: footprint前端基準なら robot_footprint_front_m、
+#                   LiDAR生レンジ基準なら robot_lidar_offset_x_m、
+#                   地図EDT（中心基準）なら 0.0
+#
+# **値を揃えるのではなく1つのマスターから導出する**ので、マスターを動かせば全機能が
+# 追随し、上のような「片方だけ置き去り」が構造的に起きない。
+#
+# ## 不変条件（test_clearance_ladder.py が機械的に固定する）
+#
+#   - リカバリ層（through_safe / escape / nudge）≤ 実行安全層（GUARD 停止）
+#     ＝「GUARD が通す場所でリカバリが自ら諦めない」。上記の事故そのもの。
+#   - 巡回ウェイポイント - xy_goal_tolerance ≥ GUARD 停止
+#     ＝到達判定の侵食を含めてもウェイポイントが GUARD の内側に入らない。
+#   - ここの幾何値が urdf/robot.urdf・nav2_params.yaml の footprint と一致すること。
+#
+# **この失敗はログにもエラーにも出ない**（各ノードは指令どおり動き、体感でしか
+# 分からない）ため、テストで機械的に守る（N22-4 の回帰テスト4件と同じ考え方）。
+#
+# ## 既知の未解決（対象外・別フェーズ）
+#
+# Nav2 の計画層は「footprint 衝突」で通行可否を決めるため距離パラメータで表現できず、
+# **中心 0.165m（バンパー接触）まで計画する**。GUARD の 0.25m との差 0.085m は
+# 「Nav2 は行けると信じ、モーター層が拒む」デッドゾーンとして残っている
+# （N15 当時の 0.215m からは縮小）。閉じるには footprint 自体を膨らませる必要があり、
+# 車体幅 0.30m に対し通路が 0.70m 程度の環境では狭所が通れなくなるリスクが実在する。
+# 実測してから判断する（→ todo/navigation.md N23-2）。
+#
+# ## 側方（左右）マージン（2026-09-09 追加）
+#
+# マスター・不変条件はいずれも前後方向のみを扱う。GUARD コリドー
+# （`cmd_vel_guard_corridor_half_width_m`）と nudge コリドーは元々
+# `robot_footprint_half_width_m`（物理値）をそのまま半幅に使っており
+# 側方マージンが0だった。物理値は変更せず、`cmd_vel_guard_corridor_half_width_m`
+# と `nudge_safe_side_margin_m` で個別に側方マージンを持つ（前後の
+# マスター/差分方式とは別軸。GUARDとnudgeの側方は揃えて動かすこと）。
+/**:
+  ros__parameters:
+    # ── ロボット基盤諸元 ────────────────────────────────────────────────
+    # urdf/robot.urdf・nav2_params.yaml の footprint と一致させること
+    # （ズレたら test_clearance_ladder.py が落ちる）。
+    robot_footprint_front_m: 0.165      # base_link → footprint 前端
+    robot_footprint_rear_m: 0.165       # base_link → footprint 後端
+    robot_footprint_half_width_m: 0.15  # footprint 半幅（内接半径）
+    robot_lidar_offset_x_m: 0.13        # base_link → laser_frame（urdf laser_joint）
+
+    # ── マスター ────────────────────────────────────────────────────────
+    # base_link 中心から正面障害物までの最小距離。GUARD がモーターを止める線。
+    # 2026-08-20（狭所対応）: 0.25→B案0.18→A案0.20→暫定0.22 いずれも実機で旋回時接触
+    # （GUARDは旋回を素通しするため前後クリアランスでは防げない、根本原因は
+    # cmd_vel_guard_rotation_enabled=False。0.22でも同日中に旋回接触を再確認）。
+    # ユーザー指示により0.24へ引き上げて再検証（根本対策ではない可能性が高いことは
+    # 共有済み）。footprint前端からの停止余白 7.5cm。
+    # 2026-09-09（ユーザー指示）: 「pathとnudgeが障害物に近すぎる」ため0.24→0.26へ
+    # +2cm。through_safe/escape/nudge は delta=0.0 のままなのでこのマスター1本の
+    # 変更でGUARD停止線・減速帯開始・nudge前後判定が全て連動して+2cmされる
+    # （N23-1の「数値をコピーせず導出する」設計そのもの）。反映にはpico_bridge_node
+    # 再起動（GuardConfigはon_init時に1回だけ構築、ros2 param setでは効かない）が必要。
+    # 2026-09-11（ユーザー指示、mapping再実施前）: mapping再開前の余裕確保のため
+    # 0.26→0.28へさらに+2cm。
+    # 2026-09-14（ユーザー指示）: 前後クリアランスをさらに+2cmして0.28→0.30。
+    # 2026-09-14（同日、実機で細い通路が通行不能になったため+1cmへ縮小）:
+    # mapping standaloneで従来通れていた通路がGATE_TRAVERSAL全滅（7/7失敗）で
+    # 通れなくなる退行を実機観測。前後/左右どちらが引き金か切り分けが付かない
+    # ため（_check_nudge_safe()は矩形の両辺を同時にチェックし、blocked結果に
+    # どちらの辺が原因かの情報が残らない）、ユーザー指示で+2cm→+1cmへ縮小して
+    # 再検証。0.28→0.29。
+    robot_safety_clearance_m: 0.29
+
+    # 計画層（Nav2 global costmap）が障害物から「あれば取りたい」余裕（2026-12-17）。
+    # 停止線（マスター）の外側にさらにこれだけ取る。広い所では経路がこの余裕を取り、
+    # 狭い所では今まで通り（停止線より狭くても通れる＝コストは非致命のまま）。
+    planning_clearance_margin_m: 0.10
+
+    # ── 各機能の差分 ────────────────────────────────────────────────────
+    # マスターに対して「どれだけ緩く/厳しく振る舞うか」。0.0 はマスターと同一線。
+    # 個別ノードの yaml で上書きもできる（その場合も不変条件テストの対象は
+    # このファイルの値なので、上書きするときは意図をコメントに残すこと）。
+
+    # GUARD（pico_bridge_node）— 実行安全層。マスターそのもの。
+    cmd_vel_guard_stop_delta_m: 0.0
+    # GUARD 減速帯の入口。2026-08-20（狭所対応）: 0.10→B案0.03を試したが
+    # 接触寸前のためA案0.05へ後退。**同日夜、0.10へ復帰**（同日の実機で 0.22 でも
+    # 旋回時接触が再発し、原因調査で「停止線だけ戻して減速帯を戻していない」ことが
+    # 判明したため）。減速帯は停止線に達する前に速度を絞る帯なので、ここが半分だと
+    # 減速しきる前に停止線へ到達し慣性で食い込む＝停止線を戻しても接触は防げない。
+    # 停止線（robot_safety_clearance_m）と減速帯は常にセットで動かすこと。
+    cmd_vel_guard_slow_delta_m: 0.10
+
+    # リカバリ層 — GUARD が通す場所では諦めない（＝マスターと同一線）。
+    # 途中で止まっても GUARD が安全に止めるので、開始判定を GUARD より厳しく
+    # しないのが正しい（N15-11 の判断。ここを厳しくすると一歩も踏み出せなくなる）。
+    through_safe_clearance_delta_m: 0.0     # follow_goal_generator_node
+    guard_escape_clear_delta_m: 0.0         # follow_goal_generator_node（ESCAPE 旋回先）
+    nudge_safe_clearance_delta_m: 0.0       # mapping_lifecycle_node（GVD ナッジ）
+
+    # ── 側方（左右）マージン ────────────────────────────────────────────
+    # 上のマスターは前後方向のみを扱う（GUARDコリドー・nudgeコリドーの
+    # 「半幅」は従来 robot_footprint_half_width_m（物理値0.15m）をそのまま
+    # 使っており側方マージンが0だった）。robot_footprint_half_width_m 自体は
+    # test_footprint_matches_nav2_params が urdf/nav2_params.yaml と一致する
+    # ことを検証する**物理値**なので変更しない。側方マージンは別ノブで持つ。
+    # 2026-09-09（ユーザー指示）: GUARDコリドー半幅を0.15→0.17（+2cm）。
+    # pico_bridge_node/pico_stub_node の declare_parameter 既定(0.15)を
+    # ここで上書きする。反映には pico_bridge_node 再起動が必要
+    # （GuardConfigはon_init時に1回だけ構築）。
+    # 2026-09-11（ユーザー指示、mapping再実施前）: さらに+1cmして0.17→0.18。
+    # 2026-09-14（ユーザー指示）: 左右クリアランスをさらに+2cmして0.18→0.20。
+    # 2026-09-14（同日、実機で細い通路が通行不能になったため+1cmへ縮小）:
+    # 前後/左右どちらが原因か切り分けできないため両方+1cmへ縮小して再検証。
+    # 0.18→0.19。
+    # 2026-12-01（ユーザー指示）: 0.19→0.17。実機の狭い首（地図の実測 約 54cm、ユーザーの
+    # 目視では左右に約 15cm ずつの余裕）を斜めに入るとき、片側の壁の角が通路に入って
+    # 止められ続け（11-27 以降、同じ首で 3 run とも越えられない）、0.20 で細い通路が通行不能に
+    # なった 09-14 と同じ症状だったため。0.17 は 09-09 に使っていた値（側面の余裕 +2cm）。
+    # 戻すときは 0.19（nudge_safe_side_margin_m も 0.04 へ）。反映には pico_bridge_node の
+    # 再起動と、autonomy の Nav2 計画幅（N24-105 がこの値から導出）の再生成が要る.
+    cmd_vel_guard_corridor_half_width_m: 0.17
+    # 台形コリドー（2026-12-01、ユーザー指示）。前端から chamfer の範囲だけ半幅を
+    # 前端で front_half_width（footprint 半幅 0.15）→ chamfer 先端で 0.17 へ直線的に
+    # 広げる（前の角を斜めに削る）。bag 解析（N24-111e-3）で、止めた点の多くが前端の
+    # 2〜4cm 先・横 0.15〜0.19m＝斜め進入で壁の角が入る位置だったため。
+    # ロールバックは chamfer を 0.0（長方形）へ。反映には pico_bridge_node の再起動が要る.
+    cmd_vel_guard_corridor_front_chamfer_m: 0.10
+    cmd_vel_guard_corridor_front_half_width_m: 0.15
+    # nudge（mapping_lifecycle_node._check_nudge_safe）側の側方マージン。
+    # footprint_half_width_m に加算する差分。GUARDのcorridor半幅と揃えて
+    # +2cm（nudgeがGUARDより側方に厳しくなる逆転を避ける）。
+    # 2026-09-11: GUARD側と揃えて+1cmして0.02→0.03。
+    # 2026-09-14: GUARD側(+2cm→0.20)と揃えて+2cmして0.03→0.05
+    # （0.15+0.05=0.20でcorridor_half_width_mと一致）。
+    # 2026-09-14（同日、+1cmへ縮小）: GUARD側(0.19)と揃えて0.05→0.04
+    # （0.15+0.04=0.19でcorridor_half_width_mと一致）。
+    # 2026-12-01: GUARD 側(0.17)と揃えて 0.04→0.02（0.15+0.02=0.17）.
+    nudge_safe_side_margin_m: 0.02
+
+    # 計画層 — ウェイポイントを置いてよい場所。実行安全層より必ず緩くする。
+    # 到達判定 general_goal_checker.xy_goal_tolerance(0.10) の侵食ぶんを含めても
+    # GUARD の内側に入らないよう余裕を取る（N15 失敗連鎖 C）。
+    patrol_target_clearance_delta_m: 0.30
+
+    # ── バンパー（W-8-4b → W-8-4e、2026-11-13）──────────────────────────
+    # 入力 i の担当点（その入力のスイッチが受け持つ面の代表点）。base_link 基準 [m]、左が +y。
+    # **並び順＝ファーム（pico_firmware/src/main.py）の BUMPER_SWITCHES のビット番号**で、
+    # 種類・x・y もファームの表と同じ値にする（test_bumper_logic.py が両ファイルを突き合わせる）。
+    # 4 分割の角丸バンパー（hardware/chassis/bumper/README.md）。入力は 6 本:
+    #   front / rear       正面・真後ろの 2 個を並列（kind=face：前後の面だけ）
+    #   corner_*           前角（後角）＋横角の 2 個を並列（kind=corner：前後と横のどちらに
+    #                      当たったかは分からない → 当たった瞬間の動きで決める、bumper_logic.py）
+    # normal_yaw は焼き込む点をずらす代表の向き（角は 45°）。direction: +1＝前側 / -1＝後ろ側。
+    # 読むのは pico_bridge_node（指令を止める）と bumper_evidence_node（地図へ焼き込む）。
+    # ⚠ 値は仮（車体 260×180・角 R40 にバンパー 20 を足した外形 300×220・角 R60 の外面）。
+    #   形状が確定したら W-8-5 で更新する。上部バンパー（W-8-4d）は同じ配列の末尾へ足す。
+    bumper_contact_names: ['front', 'corner_front_left', 'corner_front_right',
+                           'corner_rear_left', 'corner_rear_right', 'rear']
+    bumper_contact_kind: ['face', 'corner', 'corner', 'corner', 'corner', 'face']
+    bumper_contact_x_m: [0.150, 0.132, 0.132, -0.132, -0.132, -0.150]
+    bumper_contact_y_m: [0.0, 0.092, -0.092, 0.092, -0.092, 0.0]
+    bumper_contact_normal_yaw_rad: [0.0, 0.7854, -0.7854, 2.3562, -2.3562, 3.1416]
+    bumper_contact_direction: [1, 1, 1, -1, -1, -1]

@@ -1,0 +1,540 @@
+amcl:
+  ros__parameters:
+    use_sim_time: False
+    alpha1: 0.3
+    alpha2: 0.3
+    alpha3: 0.3
+    alpha4: 0.3
+    alpha5: 0.2
+    base_frame_id: "base_link"
+    beam_skip_distance: 0.5
+    beam_skip_error_threshold: 0.9
+    beam_skip_threshold: 0.3
+    do_beamskip: false
+    global_frame_id: "map"
+    lambda_short: 0.1
+    laser_likelihood_max_dist: 2.0
+    laser_max_range: 100.0
+    laser_min_range: -1.0
+    laser_model_type: "likelihood_field"
+    max_beams: 400
+    max_particles: 5000
+    min_particles: 500
+    odom_frame_id: "odom"
+    pf_err: 0.05
+    pf_z: 0.99
+    recovery_alpha_fast: 0.1
+    recovery_alpha_slow: 0.001
+    resample_interval: 1
+    robot_model_type: "nav2_amcl::DifferentialMotionModel"
+    save_pose_rate: 0.5
+    sigma_hit: 0.2
+    tf_broadcast: true
+    transform_tolerance: 1.0
+    update_min_a: 0.1
+    update_min_d: 0.05
+    z_hit: 0.5
+    z_max: 0.05
+    z_rand: 0.5
+    z_short: 0.05
+    odom_topic: "odometry/filtered"
+    scan_topic: scan_target_filtered
+
+bt_navigator:
+  ros__parameters:
+    use_sim_time: False
+    global_frame: map
+    robot_base_frame: base_link
+    odom_topic: odometry/filtered
+    bt_loop_duration: 10
+    default_server_timeout: 20
+    wait_for_service_timeout: 5000
+    # 壁際スタック対策: リカバリ順序を BackUp 優先に変更したカスタム BT（T-23-6）
+    default_nav_to_pose_bt_xml: /workspaces/isaac_ros-dev/install/eair_bringup/share/eair_bringup/behavior_trees/navigate_w_recovery.xml
+    # N19-7 (2026-08-07修正): 以前は navigate_through_poses を使わない前提で
+    # navigate_w_recovery.xml（ComputePathToPose、単数形 {goal} ポート）を
+    # そのまま流用していたが、NavigateThroughPoses アクションサーバーは複数形の
+    # {goals} を blackboard へ積むため {goal} は一切設定されず、through_poses
+    # ゴールを送ると ComputePathToPose の必須ポート未設定で失敗する欠陥だった。
+    # patrol_nav_mode:=through_poses（N19-7）で実際に使うため、
+    # ComputePathThroughPoses/{goals} を使う専用 BT へ切り替えた。
+    default_nav_through_poses_bt_xml: /workspaces/isaac_ros-dev/install/eair_bringup/share/eair_bringup/behavior_trees/navigate_through_poses_w_recovery.xml
+    plugin_lib_names:
+      - nav2_compute_path_to_pose_action_bt_node
+      - nav2_compute_path_through_poses_action_bt_node
+      - nav2_smooth_path_action_bt_node
+      - nav2_follow_path_action_bt_node
+      - nav2_spin_action_bt_node
+      - nav2_wait_action_bt_node
+      - nav2_assisted_teleop_action_bt_node
+      - nav2_back_up_action_bt_node
+      - nav2_drive_on_heading_bt_node
+      - nav2_clear_costmap_service_bt_node
+      - nav2_is_stuck_condition_bt_node
+      - nav2_goal_reached_condition_bt_node
+      - nav2_goal_updated_condition_bt_node
+      - nav2_globally_updated_goal_condition_bt_node
+      - nav2_is_path_valid_condition_bt_node
+      - nav2_initial_pose_received_condition_bt_node
+      - nav2_reinitialize_global_localization_service_bt_node
+      - nav2_rate_controller_bt_node
+      - nav2_distance_controller_bt_node
+      - nav2_speed_controller_bt_node
+      - nav2_truncate_path_action_bt_node
+      - nav2_truncate_path_local_action_bt_node
+      - nav2_goal_updater_node_bt_node
+      - nav2_recovery_node_bt_node
+      - nav2_pipeline_sequence_bt_node
+      - nav2_round_robin_node_bt_node
+      - nav2_transform_available_condition_bt_node
+      - nav2_time_expired_condition_bt_node
+      - nav2_path_expiring_timer_condition
+      - nav2_distance_traveled_condition_bt_node
+      - nav2_single_trigger_bt_node
+      - nav2_goal_updated_controller_bt_node
+      - nav2_is_battery_low_condition_bt_node
+      - nav2_navigate_through_poses_action_bt_node
+      - nav2_navigate_to_pose_action_bt_node
+      - nav2_remove_passed_goals_action_bt_node
+      - nav2_planner_selector_bt_node
+      - nav2_controller_selector_bt_node
+      - nav2_goal_checker_selector_bt_node
+      - nav2_controller_cancel_bt_node
+      - nav2_path_longer_on_approach_bt_node
+      - nav2_wait_cancel_bt_node
+      - nav2_spin_cancel_bt_node
+      - nav2_back_up_cancel_bt_node
+      - nav2_assisted_teleop_cancel_bt_node
+      - nav2_drive_on_heading_cancel_bt_node
+      - nav2_is_battery_charging_condition_bt_node
+
+bt_navigator_navigate_through_poses_rclcpp_node:
+  ros__parameters:
+    use_sim_time: False
+
+bt_navigator_navigate_to_pose_rclcpp_node:
+  ros__parameters:
+    use_sim_time: False
+
+controller_server:
+  ros__parameters:
+    use_sim_time: False
+    odom_topic: "odometry/filtered"
+    controller_frequency: 10.0
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.001
+    min_theta_velocity_threshold: 0.05
+    failure_tolerance: 5.0
+    progress_checker_plugin: "progress_checker"
+    goal_checker_plugins: ["general_goal_checker"]
+    controller_plugins: ["FollowPath"]
+
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.1   # I8-4-5-7: 0.2→0.1 狭路で RPP が意図的減速する際の偽 stuck 抑制
+      movement_time_allowance: 25.0   # I8-4-5-7: 15→25 同上
+    general_goal_checker:
+      stateful: True
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.10
+      yaw_goal_tolerance: 0.5
+
+    FollowPath:
+      plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+      debug_trajectory_details: True
+      # --- 速度制限 ---
+      min_vel_x: 0.0
+      min_vel_y: 0.0
+      # N22-4 (2026-08-14): RPP の巡航速度。**これまで yaml 未宣言で RPP 既定の
+      # 0.5 m/s のまま動いていた**（実機 `ros2 param get` と、記録した
+      # `/cmd_vel_nav` の最大値 0.500 の両方で確認）。実効上限は velocity_smoother
+      # の 0.10 なので、RPP は「自分は 0.5 m/s で走っている」前提で角速度
+      # ω = v × 曲率 を出し、それを smoother が独立にクリップしていた。
+      # 結果、意図した円弧（曲率 = ω/v）が保存されず、走行中に曲がり足りない／
+      # 曲がりすぎが起き、経路からずれた分を `rotate_to_heading` の**その場回頭**
+      # で取り戻す動きになっていた（180秒計測で回頭:前進 = 3.2:1）。
+      # 実速度を教えることで ω が smoother の上限内に収まり、クリップ自体が
+      # ほぼ起きなくなる。詳細 → todo/logs/navigation.md#n22-2-2026-08-14
+      desired_linear_vel: 0.10
+      # N19-2 (2026-08-04): max_vel_x はRPP(RegulatedPurePursuitController)が
+      # 宣言していない死んだキー（実速度上限は下のvelocity_smoother側）。
+      # 混乱防止のためsmootherと同値へ更新するが機能的には無効。
+      max_vel_x: 0.10
+      max_vel_y: 0.0
+      # N22-4: max_vel_theta も RPP 未宣言の死んだキー（実測で w_nav は 0.5 まで
+      # 出ていた）。角速度の実効上限は velocity_smoother 側。
+      max_vel_theta: 0.3
+      min_speed_xy: 0.0
+      max_speed_xy: 0.30
+      min_speed_theta: 0.0
+      # --- 加減速 ---
+      acc_lim_x: 0.2
+      acc_lim_y: 0.0
+      acc_lim_theta: 0.5
+      decel_lim_x: -0.3
+      decel_lim_y: 0.0
+      decel_lim_theta: -0.5
+      # --- transform ---
+      transform_tolerance: 0.2
+      # --- ゴール許容 ---
+      xy_goal_tolerance: 0.25
+      stateful: True
+      # --- Lookahead ---
+      # N24-93 (2026-10-13): use_velocity_scaled_lookahead_dist true→false、
+      # lookahead_dist 0.6→0.5。速度比例モードの先読みは
+      # clamp(|v|×lookahead_time, min, max) = clamp(0.10×2.0, 0.2, 0.5) = **0.2m に
+      # 常時張り付いていた**（巡航上限 0.10 m/s では max に届かない。WIDE も
+      # 0.10×1.5=0.15→min 0.3 に固定）。20cm 先しか見ないため経路の細かい折れに
+      # そのまま反応し、rotate_to_heading_min_angle をすぐ超えて
+      # 「進む→止まる→その場回頭」になっていた（ユーザー報告「滑らかなカーブでも
+      # 進む止まる曲がる」）。固定長モードにして lookahead_dist をそのまま使う。
+      # 0.5 は旧 max（狭所でドア奥の壁でなく開口にキャロットを置く上限）と同値。
+      # min/max/lookahead_time は固定長モードでは使われない（ロールバック用に残置）。
+      # ロールバックは use_velocity_scaled_lookahead_dist: true / lookahead_dist: 0.6。
+      lookahead_dist: 0.5
+      use_velocity_scaled_lookahead_dist: false
+      min_lookahead_dist: 0.2
+      max_lookahead_dist: 0.5
+      lookahead_time: 2.0
+      # --- 衝突検知: ONだが先読みを短く ---
+      use_collision_detection: false 
+      max_allowed_time_to_collision_up_to_carrot: 5.0
+      # --- コスト調整（中央寄せレシピ: costmap の inflation と認識を一致） ---
+      use_cost_regulated_linear_velocity_scaling: true
+      cost_scaling_dist: 0.5
+      # N19-4 (2026-08-07): 0.10→1.0。旧コメントは「広い inflation 内で這わない」
+      # ためとしていたが、RPP の costConstraint は
+      # `raw * (gain * d / cost_scaling_dist)` なので gain を下げるほど**這う**側で、
+      # 意図と実挙動が逆転していた。gain=0.10 では desired_linear_vel(RPP既定0.5)
+      # に対し inflated 内で常に 0.05 以下まで落ち、下の min_speed に張り付いていた
+      # （＝速度が 0.10/0.05 の二値になる主因のひとつ）。障害物近接の減速は
+      # cmd_vel GUARD の減速帯（N15-10、0.45m→0.25m の線形テーパ）が出力空間で
+      # 別途担保しているため、RPP 側は緩めてよい。
+      cost_scaling_gain: 1.0
+      inflation_cost_scaling_factor: 3.5    # 20.0→3.5: costmap の cost_scaling_factor と統一
+      # --- カーブで自動減速（角当て防止の主力） ---
+      use_regulated_linear_velocity_scaling: true
+      regulated_linear_scaling_min_radius: 1.0
+      # N19-4 (2026-08-07): 0.05→0.08。0.05 m/s は正規化モーター出力に直すと
+      # 左≈0.117/右0.125 で、静摩擦(breakaway)しきい値 0.16/0.14 を下回るため
+      # 停止状態から自力で回り出せない（→STALL→キックのサイクル）。停止から
+      # 動き出せる cmd_vel 下限は左輪律速で約0.069 m/s なのでその上に置く。
+      regulated_linear_scaling_min_speed: 0.08
+      # --- 旋回設定 ---
+      # N19-1 (2026-08-04): ユーザー報告「旋回が速すぎて右往左往」を受け
+      # 0.3→0.18→0.13へ段階的に引き下げ（実機での体感フィードバックに追随）。
+      # 旧0.2はデッドバンド補正(N16g)導入前の死帯境界だったため0.3へ揃えていたが、
+      # 補正が実出力側で底上げする現在は0.13でも実際に回る前提（要実機再確認）。
+      #
+      # N22-4 (2026-08-14): **その「要実機再確認」を実施した結果、前提は誤りだった
+      # ので 0.13 → 0.30 へ戻す。** 0.13 rad/s は mixing（v_max=0.4/w_max=1.38/
+      # left_trim_low=0.94）でモーター出力 左0.089・右0.094 になり、静摩擦
+      # (breakaway) 左0.16・右0.14 を大きく下回る。つまり**静止から自力で回り
+      # 出せず**、動摩擦 左0.08・右0.07 をわずか11%上回るだけなので回り続けるのも
+      # やっと、という最悪の帯にあった。デッドバンド補償は「回っていない」を
+      # 検知して KICK(0.30) を撃つ反応型なので、この帯では
+      # KICK→減衰→再STALL→KICK が延々と繰り返される（180秒で278件の
+      # [DEADBAND] イベント、実測ωは指令一定 -0.130 に対し -0.445〜0.00 を
+      # 約1.6秒周期で脈動）。**これがユーザー報告のギクシャクの正体。**
+      # 同一セッションの対照実験: 指令0.13 → 実測CV 0.767・車輪停止率23.0%、
+      # 指令0.30 → 実測CV 0.051・停止率0.0%（15倍滑らか）。
+      # 自力発進に必要な最小 |ω| は 0.235 rad/s（左輪律速）なので、その上の
+      # 実績値 0.30 を採る。副次効果として90°回頭が約12秒→約5秒に短縮する。
+      # 退行時（「旋回が速すぎる」が再発したら）は 0.25 まで下げてよいが、
+      # **0.235 を下回るとギクシャクが必ず戻る**。
+      # 詳細 → todo/logs/navigation.md#n22-2-2026-08-14
+      use_rotate_to_heading: true
+      rotate_to_heading_angular_vel: 0.30
+      # N24-30 (2026-08-29): 0.15(=8.6°)→0.30(=17.2°)。
+      # ユーザー報告「こっち向いててパスだしてるけど回ることがある、
+      # いっちゃえばいいのに」への対応。N22-5 は WIDE 側を 0.6(=34°) まで緩めたが、
+      # 2026-08-28 実機の地図から `estimate_corridor_width()` と同一幾何で再現すると
+      # 通路幅の中央値は 0.80m で、ヒステリシス適用後の実効プロファイルは
+      # **NARROW 91.0% / WIDE 9.0%**——この部屋では WIDE 側の緩和が事実上
+      # デッドコードで、常時この NARROW 値が効いていた。実測した その場回頭 98 回のうち
+      # **39.8% が 10° 未満**（＝8.6° をわずかに超えただけ）、87.8% が 34° 未満。
+      # 円弧で戻すぶん掃引幅は増えるが、上限 0.10 m/s と cmd_vel GUARD の
+      # コリドー（半幅 0.15m、N13-8b）が別途担保する。
+      # 詳細 → todo/logs/navigation.md#n24-28--n24-29--n24-30-原因分析2026-08-29-デスク有線電源セッション
+      #
+      # N24-93 (2026-10-13): 0.30(=17.2°)→0.50(=28.6°)。ユーザー要望「配膳ロボの
+      # ように左右差の速度で大回りしてほしい、止まって回るのを繰り返さない」。
+      # 先読みを 0.2→0.5m に伸ばしたので同じ経路でも先読み点の角度は小さくなるが、
+      # 経路始点の向きずれ（ゴール再送で経路が引き直されるたびに発生）も円弧で
+      # 吸収したいので併せて緩める。0.5 rad の向きずれ・先読み 0.5m での曲率は
+      # 2·sin(0.5)/0.5 ≈ 1.9 rad/m、0.10 m/s で ω≈0.19 rad/s（smoother 上限 0.35 内）。
+      # ロールバックは 0.30。
+      rotate_to_heading_min_angle: 0.50
+      # --- ゴール接近時の減速（N19-4, 2026-08-07 で新規に明示宣言） ---
+      # これまで yaml に無く RPP 既定（scaling_dist 0.6m / min_approach 0.05m/s）の
+      # まま動いていた。Tier2 patrol のウェイポイント間隔（旧0.6m）と減速距離が
+      # 一致していたため**巡回レグの全区間が減速ゾーン**に入り、0.6m進むごとに
+      # 0.10→0.05へ落ちて到達・回頭・再加速を繰り返す「緩急」の主因になっていた。
+      # 減速はゴール直前だけに縮め、下限も breakaway しきい値の上に置く。
+      approach_velocity_scaling_dist: 0.15
+      min_approach_linear_velocity: 0.08
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      update_frequency: 10.0
+      transform_tolerance: 0.2
+      publish_frequency: 5.0
+      global_frame: odom
+      robot_base_frame: base_link
+      use_sim_time: False
+      rolling_window: true
+      width: 4
+      height: 4
+      resolution: 0.02
+      # 実寸に戻す（膨張は失敗。inflationに任せる）
+      footprint: "[ [0.165, 0.15], [0.165, -0.15], [-0.165, -0.15], [-0.165, 0.15] ]"
+      plugins: ["obstacle_layer", "inflation_layer"]
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        # RPP の過剰減速/誤衝突を解消しつつ狭所を埋めない（0.45→0.35→0.22）
+        # 2026-09-11（ユーザー指示）: 経路を障害物からもっと離したいが、
+        # inflation_radiusは過去の狭ドアABORT事故（2026-06-20/21）のため
+        # 拡大しない方針。半径は据え置き、減衰を緩めて中央寄せの勾配を
+        # 強めるためcost_scaling_factorを3.5→2.5へ引き下げ。
+        cost_scaling_factor: 2.5
+        # 外接円(0.20m) + 安全率2cm。狭ドア中央に低コストの谷を残す
+        inflation_radius: 0.22
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        combination_method: 0   # Issue-7: 0(Overwrite)。raytrace 消去結果(free)をマスタへ上書き反映（旧 1=Max は幽霊障害物が消えにくい）
+        observation_sources: scan
+        footprint_clearing_enabled: True
+        scan:
+          topic: scan_target_filtered
+          clearing: True   # Issue-7: レイトレーシング消去を有効化
+          marking: True
+          data_type: "LaserScan"
+          raytrace_max_range: 4.0   # Issue-7: 消去距離 > marking 距離(2.5) を明示。長いほど直線消去が届く
+          obstacle_max_range: 2.5
+          max_obstacle_height: 2.0   # デフォルト 0.0 だと laser_frame(z=0.02m) の全点が除外されるため明示指定
+          min_obstacle_height: -0.1
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: True
+        # local_costmap の plugins リストに static_layer は入っていないため実質未使用だが、
+        # 有効化された場合に global_costmap 側と食い違わないよう同じ絶対パスで固定する
+        # （理由は global_costmap.static_layer.map_topic のコメント参照、F-2b-4）。
+        map_topic: /map
+      always_send_full_costmap: True
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      # N24-99d-f: LiDAR 由来の一時コスト（obstacle_layer の追加・raytrace 消去、
+      # map_harden / guard_evidence の焼き込み）が地図へ反映されるまでの遅れは
+      # この周期で決まる。1.0Hz では追加も削除も最大1秒遅れ（local は 10Hz）。
+      # ロールバックは 1.0 / 1.0（CPU が足りないときも）。
+      update_frequency: 5.0
+      publish_frequency: 2.0
+      transform_tolerance: 0.2
+      global_frame: map
+      robot_base_frame: base_link
+      use_sim_time: False
+      # 実寸に戻す
+      footprint: "[ [0.165, 0.15], [0.165, -0.15], [-0.165, -0.15], [-0.165, 0.15] ]"
+      resolution: 0.05
+      track_unknown_space: true
+      # N24-55/N24-57: map_harden_node の Tier2（ソフトコスト）を有効にするための設定。
+      # nav2_costmap_2d::StaticLayer は trinary_costmap/lethal_cost_threshold を
+      # レイヤー名前空間（"static_layer."）を経由せず、track_unknown_space と同様に
+      # costmap本体のトップレベルparamとして宣言・取得する。以前 `static_layer:`
+      # ブロック配下にネストして書いていたため実際にはどのC++側paramにも束縛されず、
+      # 実行時は既定の trinary_costmap=true のままだった（N24-57、2026-09-03実機で
+      # `ros2 param get` により発覚）。trinary_costmap: true だと lethal_cost_threshold
+      # 未満の値を**すべて FREE に潰す**ため、90 のような中間値（map_hardenのTier2）は
+      # 一切効かない。false にすると `cost = 値 / lethal_cost_threshold * 254` で
+      # 段階的なコストになり、90 → 約228＝「通れるが高い」＝正規の経路があればそちらを
+      # 選ぶ、になる。生の SLAM 地図は 0 / 100 / -1 しか出さない前提なので、この変更で
+      # 影響を受けるのは map_harden_node が書いた中間値だけ（実機で要確認）。
+      # ロールバックは trinary_costmap を true へ戻す（Tier2 が無効化される）。
+      trinary_costmap: false
+      lethal_cost_threshold: 100
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        combination_method: 0  # Overwrite: raytrace 消去結果(free)をマスタへ上書き（幽霊障害物をスキャンで消去。local と統一）
+        footprint_clearing_enabled: True
+        observation_sources: scan
+        scan:
+          topic: scan_target_filtered
+          max_obstacle_height: 2.0
+          clearing: True
+          marking: True
+          data_type: "LaserScan"
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: True
+        # `map` はグローバル据え置き（robot_identity.py の GLOBAL_FRAMES、複数ロボで
+        # 1枚の地図を共有する設計）。static_layer は map_topic 未指定だと相対名 "map"
+        # を使うため、namespace 付き起動（PushRosNamespace、F-2b-4）でノードが
+        # jetson01 配下に入った途端 /jetson01/map を購読してしまい、slam_toolbox が
+        # 明示 remap で publish している絶対 /map と一致しなくなる
+        # （2026-08-19 実機で発覚: global_costmap が "no map received" のまま固まり、
+        # planner_server の compute_path_to_pose が失敗し続けて人追従のNav2ゴールが
+        # 一切実行されなかった）。明示的に絶対パスへ固定して一致させる。
+        map_topic: /map
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        # 中央寄せと狭所通過の両立: 半径はドア半幅(~0.35m)を超えない範囲に抑え、
+        # 勾配で中央を狙う。inflation_radius=0.65 は狭所/フロンティアゴールを埋めて
+        # mapping が ABORT する（2026-06-20 実機判明）ため 0.40 に縮小。
+        # さらに 0.40 でもドア中央(半幅~0.35m)を高コスト化しフロンティアゴールが
+        # inflation 圏内に埋まり ABORT（2026-06-21 実機判明）→ 外接円(0.20m)+安全率2cm
+        # の 0.22 に縮小し、縮小ぶん cost_scaling_factor を立てて中央寄せ勾配を維持。
+        # 2026-09-11（ユーザー指示）: 経路を障害物からもっと離したいが、
+        # inflation_radiusは狭ドアABORT事故（2026-06-20/21）再発を避けるため
+        # 据え置き。半径内での減衰を緩めて残存コストを高めるため、localと
+        # 同じ比率（約-29%）で5.0→3.5へ引き下げ。
+        cost_scaling_factor: 3.5
+        # N24-94d（2026-10-15、ユーザー選択）: 角の手前で GUARD が止まる対策として
+        # 0.22→0.28。経路を引く global だけを広げる（local は RPP の減速に効くだけ）。
+        # N24-105 が footprint 半幅を 0.15→0.19 に広げた分（+0.04）を足すので実効 0.32 で、
+        # 狭ドア半幅（~0.35m）を超えない。0.40 で ABORT した前例（2026-06-21）に近いので、
+        # フロンティアが ABORT し始めたら 0.22 へ戻す.
+        inflation_radius: 0.28
+      always_send_full_costmap: True
+
+map_server:
+  ros__parameters:
+    use_sim_time: False
+    yaml_filename: ""
+
+map_saver:
+  ros__parameters:
+    use_sim_time: False
+    save_map_timeout: 5.0
+    free_thresh_default: 0.25
+    occupied_thresh_default: 0.65
+    map_subscribe_transient_local: True
+
+planner_server:
+  ros__parameters:
+    expected_planner_frequency: 5.0
+    use_sim_time: False
+    planner_plugins: ["GridBased"]
+    GridBased:
+      plugin: "nav2_smac_planner/SmacPlanner2D"
+      # 0.1→0.6 (2026-07-12, T-27): ゴールが人のLiDAR反射やドアの膨張で占有セルに
+      # 入ると 0.1m 以内に空きセルが無く "no valid path found" で全ゴール失敗していた。
+      # tolerance はゴールが障害物内の時に周囲この距離まで最寄りの到達可能セルへ寄せる
+      # Nav2 内蔵の「ゴール投影」機能。人追従は静的地図の壁近くを狙うため広めに取る。
+      tolerance: 0.6
+      # ⚠ true のまま維持すること（2026-08-26 実機で false を試して否決済み、N24-16）。
+      # false にすると地図が育つ前の初期段階で「既知 free だけで到達できる経路」が
+      # 作れず、探索速度が実測で 1/3.2 に落ちた（同経過時間 172s で free 703 vs 2246）。
+      # かつ ABORTED / no valid path は false でも同様に発生したため、
+      # 探索失敗の原因は allow_unknown ではない。
+      allow_unknown: true
+      cost_travel_multiplier: 12.0  # 中央寄せ強化（inflation_radius=0.22 では狭所過剰罰は起きない）
+      use_final_approach_orientation: true
+      smoother_max_its: 1000
+      # パス平滑化（角当て防止の主力その2）
+      smoother_w_data: 0.2
+      smoother_w_smooth: 0.4
+
+smoother_server:
+  ros__parameters:
+    use_sim_time: False
+    smoother_plugins: ["simple_smoother"]
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      tolerance: 1.0e-10
+      max_its: 1000
+      do_refinement: True
+
+behavior_server:
+  ros__parameters:
+    costmap_topic: local_costmap/costmap_raw
+    footprint_topic: local_costmap/published_footprint
+    cycle_frequency: 10.0
+    behavior_plugins: ["spin", "backup", "drive_on_heading", "assisted_teleop", "wait"]
+    spin:
+      plugin: "nav2_behaviors/Spin"
+    backup:
+      plugin: "nav2_behaviors/BackUp"
+    drive_on_heading:
+      plugin: "nav2_behaviors/DriveOnHeading"
+    wait:
+      plugin: "nav2_behaviors/Wait"
+    assisted_teleop:
+      plugin: "nav2_behaviors/AssistedTeleop"
+    global_frame: odom
+    robot_base_frame: base_link
+    transform_tolerance: 0.1
+    use_sim_time: False
+    simulate_ahead_time: 2.0
+    max_rotational_vel: 0.3
+    min_rotational_vel: 0.2
+    rotational_acc_lim: 0.5
+
+robot_state_publisher:
+  ros__parameters:
+    use_sim_time: False
+
+waypoint_follower:
+  ros__parameters:
+    use_sim_time: False
+    loop_rate: 20
+    stop_on_failure: false
+    waypoint_task_executor_plugin: "wait_at_waypoint"
+    wait_at_waypoint:
+      plugin: "nav2_waypoint_follower::WaitAtWaypoint"
+      enabled: True
+      waypoint_pause_duration: 200
+
+velocity_smoother:
+  ros__parameters:
+    use_sim_time: False
+    smoothing_frequency: 20.0
+    # N22-4 (2026-08-14): False→True。False は各成分を**独立に**クリップするため、
+    # RPP が意図した円弧（曲率 = ω/v）が保存されない。実測では
+    # v_nav=0.500/w_nav=0.300（意図曲率 0.60 rad/m）が v_cmd=0.100/w_cmd=0.130
+    # （実行曲率 1.30 rad/m）になるなど2倍ずれる場面があった。True なら
+    # 上限に当たったとき全成分を同じ比で縮めるので円弧が保たれる。
+    # desired_linear_vel を実速度(0.10)にした今、クリップ自体が稀になるはずだが
+    # 保険として入れる。
+    scale_velocities: True
+    feedback: "OPEN_LOOP"
+    # N19-2 (2026-08-04): 直進最高速度 0.30→0.20→0.15→0.10（ユーザー報告:
+    # モーター唸り・電池消費への懸念。段階的な体感フィードバックに追随）。
+    # N19-1: 旋回上限も0.18→0.13（現在値の約70%への引き下げ要望）。
+    #
+    # N22-4 (2026-08-14): **角速度上限 0.13→0.35。** ここを直さないと
+    # FollowPath.rotate_to_heading_angular_vel を 0.30 に上げても
+    # smoother が 0.13 で切るため変更が丸ごと無効になる（0.30 そのものではなく
+    # 0.35 にして頭打ちの余裕を残す。RPP が曲率から出す ω も通す）。
+    # **直進上限 0.10 は据え置き**（ユーザー要望「速度は上げたくない」）。
+    #
+    # 加速度 0.15→0.30 / 角加速度 0.4→1.0 も N22-4。上限に達するまでの
+    # ランプ中は指令が不感帯を通過するため、ランプが遅いとそこで STALL 検知
+    # (`stall_detect_sec` 0.3秒) が走り、**発進・回頭開始のたびに KICK が入って
+    # ガクッとなる**。角速度 0→0.235(静摩擦) を 0.4 rad/s^2 では 0.59秒かかり
+    # 0.3秒を超えるが、1.0 rad/s^2 なら 0.24秒で抜けるので STALL 検知に
+    # 引っかからない。直進も 0→0.064m/s(出力0.16相当) が 0.43秒→0.21秒。
+    # **最高速度は上げていない。不感帯を素早く通過させるためだけの変更。**
+    # 制動距離は 0.10^2/(2*0.30) = 0.017m で従来より短い。
+    max_velocity: [0.10, 0.0, 0.35]
+    min_velocity: [-0.10, 0.0, -0.35]
+    # W-14c (2026-11-18): 直進の加速度・減速度 0.30→0.15。上の「不感帯を素早く抜ける」
+    # 理由は KICK 経路のもので、Pico 速度制御（W-11R）有効下では当てはまらない。
+    # 0.30 だと指令が 0→0.10 に一気に立ち、発進のたびに車輪が約 1.55 倍まで
+    # 飛び出していた（JS-9 bag）。角加速度 1.0 は据え置き（W-11R fault 時の KICK 経路用）。
+    # corridor_width_logic.py の NARROW/WIDE と同値に保つ。ロールバックは 0.30。
+    max_accel: [0.15, 0.0, 1.0]
+    max_decel: [-0.15, 0.0, -1.0]
+    odom_topic: "odometry/filtered"
+    odom_duration: 0.1
+    deadband_velocity: [0.0, 0.0, 0.0]
+    velocity_timeout: 1.0

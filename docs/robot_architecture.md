@@ -56,11 +56,11 @@ ICM-20948 IMU           → Jetson (I2C)
 
 ### Jetson 役割
 
-* TensorRT AI 推論（YOLOv8 / Depth Anything V2 / YOLO-World）
+* TensorRT AI 推論（人の位置・距離・見た目を 1 本で出す統合モデル。YOLOv8 / Depth Anything V2 / YOLO-World は戻し方を使うとき）
 * ROS2 ノード実行
 * Nav2 ナビゲーション
 * LLM 推論（llama-server: Qwen2.5 1.5B）
-* STT / TTS（faster-whisper / Open JTalk）
+* 聞き取り・LLM・声は `voice_one`（whisper.cpp / llama.cpp / piper-plus、既定）。従来の faster-whisper / llama-server / Open JTalk は `VOICE_ENGINE=classic`
 
 ### Pico W 役割
 
@@ -122,7 +122,8 @@ YOLO用の `format_converter`（rgb8）とは別系統にして影響を分離�
 ### C++ コンポーネント（eair_ai_vision）
 
 - `AISpatialEstimatorNode` と `TensorToDepthImageNode` は `ComposableNode` として `ai_perception_container` に内包される
-- ゼロコピー通信（NITROS）を使用するため、`use_intra_process_comms: True` が必須
+- この 2 つと `BBoxOverlayNode`（枠を描いて JPEG を出す）は NITROS で受け、使う分だけ CPU へ写す（PA-C-5m。`vision_nitros:=false` で普通の ROS の形へ戻る）
+- NITROS の部品どうしは部品側で intra-process を有効にしている。コンテナに渡した `use_intra_process_comms: True` は中の部品には効かない
 - 深度スケール変換: `dist_m = scale_a * raw_val + scale_b`（現在: a=0.765, b=-1.667）
 - `TensorToDepthImageNode` は1秒間引き（点群生成のCPU負荷軽減）
 
@@ -130,7 +131,8 @@ YOLO用の `format_converter`（rgb8）とは別系統にして影響を分離�
 
 第1層の `ai_perception_container` に v4l2_camera が常駐する。
 YOLO モード起動時は `yolo_object_follow.launch.py` が `LoadComposableNodes` で
-YOLO/Depth ノードをコンテナに動的注入し、NITROS ゼロコピー通信を維持する。
+YOLO/Depth ノードをコンテナに動的注入する。`format_converter` → エンコーダ → TensorRT → デコーダは NITROS のゼロコピー
+（区間ごとの実測 → `local/person_multitask/docs/experiments.md` E15）。
 YOLO cleanup 時に LoadComposableNodes が SIGINT を受け、コンテナからノードを解放。
 v4l2_camera は生き続けるため DDS ゴーストパブリッシャー問題が発生しない。
 
@@ -197,7 +199,7 @@ CLAUDE.md §6.4/§6.5/§6.7。
 | ノード | 種別 | 役割 |
 |--------|------|------|
 | `ai_mode_manager_node` | 常駐（Node） | AI モード排他制御・ブラックボード管理・Nav2 移動 |
-| `speech_io_node` | 常駐（Node） | STT（faster-whisper）/ TTS（Open JTalk）|
+| `speech_io_node` | 常駐（Node） | 聞き取り・声（既定は `voice_one` を起動して使う。classic は faster-whisper / Open JTalk）|
 | `camera_snapshot_service_node` | 常駐（Node） | `/snapshot/camera/take` サービス（VLM 用）|
 | `llm_agent_node` | **非常駐（LifecycleNode）** | Qwen2.5 1.5B / llama.cpp — 対話・コマンド判定 |
 | `yolo_follow_node` | **非常駐（LifecycleNode）** | YOLOv8 人追従パイプライン |
@@ -208,6 +210,11 @@ CLAUDE.md §6.4/§6.5/§6.7。
 
 Jetson Orin Nano の 8GB メモリ制約のため、LLM・YOLO・YOLO-World は同時起動できない。
 `ai_mode_manager_node` が以下の順序で排他切り替えを行う。
+
+**2026-12-26 からの既定は「載せたままの切り替え」**（PA-C-5x）: 会話（`voice_one`）と追従は一度載せたら下ろさず、
+activate / deactivate だけを呼ぶ。追従の部品は `follow/permit` が true の間だけ速度・首・ゴール・発話を出す。
+以下の順序は、入れ替えが必要な場合（地図作り、空き不足、`KEEP_MODELS_LOADED=false`）の動き。
+現在の既定の一覧 → [`mode_details.md`](mode_details.md)。
 
 ```
 deactivate(current)

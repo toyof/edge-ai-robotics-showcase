@@ -80,7 +80,7 @@ src/
 │   │   ├── ai_spatial_estimator.cpp       # Depth Anything→空間座標 (ComposableNode)
 │   │   └── tensor_to_depth_image_node.cpp # テンソル→深度画像+点群 (ComposableNode)
 │   └── eair_ai_vision/
-│       ├── bbox_visualizer_node.py        # 検出可視化（デバッグ用）
+│       ├── bbox_visualizer_node.py        # 検出可視化（vision_nitros:=false のときだけ。既定は src/bbox_overlay_node.cpp）
 │       ├── ops_camera_mux_node.py         # 運用画面カメラの出口 ops/camera/compressed（mode で中身切替、N-VIZ-24b）
 │       ├── ops_camera_mux_logic.py        # 上記の切替判断（純ロジック）
 │       ├── yolo_cpu_detector_node.py      # CPU YOLO（カメラあり確認用）
@@ -215,6 +215,8 @@ isaac_ros-dev/
 | `models/yolov8s-worldv2.pt` | YOLO-World PyTorch モデル（Zero-shot 物体探索） |
 | `models/depth_anything_v2_metric_hypersim_vits.engine` | Depth Anything V2 TensorRTエンジン |
 | `models/depth_anything_v2_metric_hypersim_vits_single.onnx` | Depth Anything V2 ONNXモデル |
+| `models/unified_model_640.engine` と `models/unified_words.txt`・`.f32` | 統合モデル（追従の人の位置・距離・見た目）。無ければ専用モデルの構成で起動 |
+| `runtime/voice_one/` | `voice_one`（聞き取り・LLM・声）の実行ファイルと声のモデル。組み立ては `local/voice_one/build.sh` |
 | `models/camera_info.yaml` | カメラキャリブレーション情報 |
 
 ---

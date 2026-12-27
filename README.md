@@ -76,8 +76,8 @@
 
 | できること | どうやって | 主要技術 |
 |---|---|---|
-| 音声で指示を受ける | 「ヘイロボ」→ STT → LLM判定 → モード切替 | faster-whisper + Qwen2.5 1.5B |
-| 指定物体を追いかける | YOLO検出 → 深度推定 → Nav2ゴール生成（人がデフォルト、音声でペットボトルなど任意のCOCO物体に変更可） | YOLOv8 + Depth Anything V2 + Nav2 |
+| 音声で指示を受ける | 「ヘイロボ」→ STT → LLM判定 → モード切替 | voice_one（whisper.cpp + llama.cpp の Qwen2.5 1.5B） |
+| 指定物体を追いかける | 人の検出・距離・見分け → Nav2ゴール生成（人がデフォルト、音声でペットボトルなど任意のCOCO物体に変更可） | 統合モデル（位置・距離・見た目）+ Nav2（人以外の距離は Depth Anything V2） |
 | 見失っても諦めない | 軌跡から先回り（Tier1）→ 自律探索（Tier2）→ 再捕捉 | breadcrumb 予測 + GVD / フロンティア探索 |
 | 障害物を自律回避する | LiDAR → コストマップ → 経路再計画 | SLAM Toolbox + Nav2 (Regulated Pure Pursuit) |
 | 物体を探す（🚧 開発中） | 自然言語指定 → ゼロショット検出 → 自律探索 | YOLO-World |
@@ -102,6 +102,8 @@
 ## Key Numbers
 
 **性能**
+
+下の表は、専用モデルを別々に動かしていた構成（2026-12-26 より前）で測った値です。現在の既定は、統合モデルと `voice_one` です。
 
 | Metric | Value | Condition |
 |---|---|---|
@@ -336,7 +338,16 @@ Qwen2.5 1.5B（日本語プロンプト）では「物体検索開始」が `sta
 
 ## Show Me the Code
 
-> **コード本体は非公開です。** 設計と、その設計が実在することを示す抜粋のみを公開しています。
+> **コードは一部を公開しています。** [Pico W のファームウェア](pico_firmware/)と、安全ゲート・壁との距離・見失い復帰の
+> 純ロジックとそのテスト（`src/`）です。ROS2 ノードを含む残りは非公開です。
+> コメント中の `todo/...` や `W-11R` などは、非公開の内部設計記録への参照です。
+
+公開分のテストは、ロボットも ROS2 も無しで動きます（showcase のリポジトリ直下で実行）。
+
+```bash
+pip install pytest pyyaml
+PYTHONPATH=src/eair_navigation:src/eair_vehicle:src/eair_ai_control pytest src pico_firmware/test
+```
 
 このプロジェクトの規約は **「ROS2 通信とビジネスロジックを別ファイルに分ける」** こと
 （`xxx_node.py` は pub/sub と lifecycle だけ、`xxx_logic.py` は ROS2 を import しない純 Python）。
@@ -492,9 +503,9 @@ flowchart TB
         end
         subgraph AI["AI Inference — Isaac ROS NITROS (zero-copy)"]
             YOLO["YOLOv8 / YOLO-World"]
-            DEPTH["Depth Anything V2"]
+            DEPTH["統合モデル（距離・見た目）"]
             LLM["Qwen2.5 1.5B (llama.cpp)"]
-            STT["faster-whisper STT / Open JTalk TTS"]
+            STT["voice_one（聞き取り・LLM・声）"]
         end
         subgraph NAV["Navigation / Localization"]
             SLAM["SLAM Toolbox"]
@@ -547,7 +558,7 @@ flowchart TB
 | Layer | Component | Role |
 |---|---|---|
 | Perception | USB Camera + YDLIDAR + IMU + Encoder | 環境認識 |
-| AI Inference | YOLOv8 + Depth Anything V2 + Qwen2.5 | 検出・深度・言語 |
+| AI Inference | 統合モデル（YOLO 系）+ Qwen2.5 | 検出・深度・言語 |
 | Localization | AprilTag + AMCL + localization_session_manager | ルーム記憶・自己位置復元・Nav2/AMCL一元管理 |
 | Control | Nav2 + Follow Goal Generator + LLM Agent | 経路計画・追従・判断 |
 | Actuation | Pico W → Motor Driver / Servo | 物理駆動 |
