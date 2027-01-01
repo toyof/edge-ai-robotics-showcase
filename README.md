@@ -53,7 +53,7 @@
   <sub><b>左:</b> 人追従（YOLO + 深度推定 + Nav2）　｜　<b>中:</b> 地図なし人追従（<code>local</code> モード / odom フレーム、事前地図なしで動作）　｜　<b>右:</b> 呼びかけ〜状況説明（STT + LLM + Cloud VLM）</sub>
 </p>
 
-<p align="center">▶ その他の動画は <a href="https://www.youtube.com/@toyof-robo">YouTubeチャンネル</a> で公開中</p>
+<p align="center">▶ その他の動画は <a href="https://www.youtube.com/@robo-fumi">YouTubeチャンネル</a> で公開中</p>
 
 ### デモシナリオ
 

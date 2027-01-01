@@ -62,7 +62,7 @@ broke, how that was detected, and how it was fixed** — in equal measure.
   <sub><b>Left:</b> person following (YOLO + depth estimation + Nav2) &nbsp;|&nbsp; <b>Middle:</b> map-free person following (<code>local</code> mode / odom frame, no prior map required) &nbsp;|&nbsp; <b>Right:</b> wake word to scene description (STT + LLM + Cloud VLM)</sub>
 </p>
 
-<p align="center">▶ More videos on the <a href="https://www.youtube.com/@toyof-robo">YouTube channel</a></p>
+<p align="center">▶ More videos on the <a href="https://www.youtube.com/@robo-fumi">YouTube channel</a></p>
 
 ### Demo Scenario
 
